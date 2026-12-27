@@ -2,312 +2,222 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ロジックサーキットシミュレータ</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        'primary': '#1e90ff',
-                        'primary-dark': '#1873cc',
-                        'primary-light': '#4aa3ff',
-                    }
-                }
-            }
-        }
-    </script>
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-gradient-to-br from-blue-400 via-blue-500 to-blue-600 min-h-screen p-4 md:p-8">
-    <div class="container max-w-7xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
-        <div class="header bg-gradient-to-r from-primary to-blue-600 text-white p-6 md:p-8 text-center">
-            <h1 class="text-3xl md:text-4xl font-light mb-2">🔌 ロジックサーキットシミュレータ Ver2.3</h1>
-            <p class="text-blue-100 text-lg mb-1">論理回路をドラッグ＆ドロップで学ぼう！</p>
-            <p class="text-blue-200 text-sm">Created by Dit-Lab.(Daiki ITO)</p>
+<body>
+    <header class="header">
+        <div>
+            <h1>論理回路シミュレータ</h1>
+            <p>Logic Circuit Simulator</p>
         </div>
-
-        <div class="controls bg-gradient-to-br from-blue-50 to-blue-100 p-4 md:p-6 border-b-2 border-blue-200">
-            <div class="toolbar-enhanced flex flex-wrap gap-4 items-center justify-center">
-                <div class="tool-group bg-white p-3 rounded-xl border-2 border-blue-200 shadow-sm">
-                    <label class="text-sm font-semibold text-blue-700 mb-2 block">論理回路:</label>
-                    <div class="flex gap-2 flex-wrap">
-                        <button class="tool-button gate-button bg-gradient-to-r from-primary to-blue-600 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" data-gate="AND">AND回路</button>
-                        <button class="tool-button gate-button bg-gradient-to-r from-primary to-blue-600 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" data-gate="OR">OR回路</button>
-                        <button class="tool-button gate-button bg-gradient-to-r from-primary to-blue-600 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" data-gate="NOT">NOT回路</button>
+        <button id="showHelp">使い方</button>
+        <a class="dit-link" href="https://dit-lab.jp/" target="_blank" rel="noopener noreferrer"><img src="dit-lab.png" alt="DIT-Lab"></a>
+    </header>
+    <main>
+        <div class="file-bar">
+            <div class="template-picker">
+                <label for="templateSelect">テンプレート</label>
+                <select id="templateSelect">
+                <option value="">選択してください</option>
+                <optgroup label="基本回路">
+                    <option value="half_adder">半加算器</option>
+                    <option value="full_adder">全加算器</option>
+                    <option value="mux2to1">2-to-1マルチプレクサ</option>
+                    <option value="decoder2to4">2-to-4デコーダ</option>
+                    <option value="sr_latch">SRラッチ</option>
+                </optgroup>
+                <optgroup label="回路パターン">
+                    <option value="all_patterns_abcde">全パターン表示 (A-E)</option>
+                    <option value="circuit_pattern_a">論理回路パターンA</option>
+                    <option value="circuit_pattern_b">論理回路パターンB</option>
+                    <option value="circuit_pattern_c">論理回路パターンC</option>
+                    <option value="circuit_pattern_d">論理回路パターンD</option>
+                    <option value="circuit_pattern_e">論理回路パターンE</option>
+                </optgroup>
+                </select>
+                <button id="loadTemplate" disabled>開く</button>
+            </div>
+            <div class="files">
+                <button id="saveCircuit">保存</button>
+                <button id="loadCircuit">読込</button>
+                <span id="storageNotice">このブラウザに自動保存</span>
+            </div>
+        </div>
+        <section id="quickStartGuide">
+            <p>部品を選んで盤面に配置し、右のピンから次の部品の左のピンへつなぎます。</p>
+            <button id="closeQuickStart" aria-label="クイックスタートを閉じる">×</button>
+        </section>
+        <div class="toolbar">
+            <div class="parts" role="group" aria-label="部品の配置">
+                <button class="gate-button" data-gate="INPUT">入力</button>
+                <button class="gate-button" data-gate="AND">AND<span>回路</span></button>
+                <button class="gate-button" data-gate="OR">OR<span>回路</span></button>
+                <button class="gate-button" data-gate="NOT">NOT<span>回路</span></button>
+                <button class="gate-button" data-gate="OUTPUT">出力</button>
+            </div>
+            <div class="modes" role="group" aria-label="操作モード">
+                <button id="dragMode" data-mode="drag">移動</button>
+                <button id="connectMode" data-mode="connect">接続</button>
+                <button id="deleteMode" data-mode="delete">削除</button>
+                <button id="undo" disabled>元に戻す</button>
+                <button id="clearAll">全クリア</button>
+            </div>
+        </div>
+        <div class="workbench">
+            <section aria-label="回路の編集">
+                <div class="board-heading">
+                    <h2>回路図</h2>
+                    <div class="zoom">
+                        <button id="zoomFit">全体表示</button>
+                        <button id="zoomOut" aria-label="縮小">−</button>
+                        <button id="zoomReset" aria-label="倍率を100%に戻す">100%</button>
+                        <button id="zoomIn" aria-label="拡大">＋</button>
                     </div>
                 </div>
-
-                <div class="tool-group bg-white p-3 rounded-xl border-2 border-blue-200 shadow-sm">
-                    <label class="text-sm font-semibold text-blue-700 mb-2 block">入出力:</label>
-                    <div class="flex gap-2 flex-wrap">
-                        <button class="tool-button input-button gate-button bg-gradient-to-r from-cyan-500 to-blue-500 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" data-gate="INPUT">入力</button>
-                        <button class="tool-button output-button gate-button bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" data-gate="OUTPUT">出力</button>
-                    </div>
+                <p id="modeIndicator" role="status"></p>
+                <div class="canvas-container" tabindex="0" aria-label="回路図の表示範囲">
+                    <canvas id="canvas" width="800" height="400" aria-label="論理回路の編集盤面"></canvas>
                 </div>
-
-                <div class="tool-group bg-white p-3 rounded-xl border-2 border-blue-200 shadow-sm">
-                    <label class="text-sm font-semibold text-blue-700 mb-2 block">操作:</label>
-                    <div class="flex gap-2 flex-wrap">
-                        <button class="tool-button control-button bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="dragMode">ドラッグモード</button>
-                        <button class="tool-button control-button bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="connectMode">接続モード</button>
-                        <button class="tool-button control-button bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="deleteMode">削除モード</button>
-                        <button class="tool-button control-button bg-gradient-to-r from-red-500 to-red-600 text-white px-4 py-2.5 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="clearAll">全クリア</button>
-                    </div>
+                <div class="counts">
+                    <span>部品 <b id="gateCount">0</b> 個</span>
+                    <span>配線 <b id="connectionCount">0</b> 本</span>
+                    <button id="toggleSignalDisplay" aria-pressed="true">信号値を隠す</button>
                 </div>
-
-                <div class="mode-indicator bg-gradient-to-r from-yellow-100 to-yellow-200 border-2 border-yellow-400 text-yellow-900 px-4 py-2 rounded-lg font-medium shadow-sm" id="modeIndicator">
-                    配置モード: 回路を選択してください
-                </div>
-            </div>
-        </div>
-
-        <!-- クイックスタートガイド -->
-        <div id="quickStartGuide" class="mx-4 mt-4 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-xl p-4 border-2 border-blue-300 shadow-md">
-            <div class="flex justify-between items-center">
-                <h3 class="text-lg font-bold text-blue-800">🚀 クイックスタート</h3>
-                <button id="closeQuickStart" class="text-blue-600 hover:text-blue-800 font-bold">✕</button>
-            </div>
-            <div class="mt-2 text-sm text-gray-700 space-y-1">
-                <p><strong class="text-blue-700">1.</strong> 上部のボタンで回路を選択し、キャンバスをクリックして配置</p>
-                <p><strong class="text-blue-700">2.</strong> 出力ピン（右側）をクリック後、入力ピン（左側）をクリックして接続</p>
-                <p><strong class="text-blue-700">3.</strong> 入力回路をクリックして値を切り替え（0/1）</p>
-                <p><strong class="text-blue-700">4.</strong> 「シミュレート開始」で動作確認！</p>
-            </div>
-        </div>
-
-        <div class="canvas-container relative mx-4 my-6 border-2 border-blue-300 rounded-xl overflow-hidden bg-white shadow-lg">
-            <div class="absolute top-2 right-2 z-10 flex gap-2">
-                <button id="zoomIn" class="bg-primary hover:bg-primary-dark text-white px-3 py-2 rounded-lg shadow-md transition-all duration-200 font-medium" title="拡大">🔍+</button>
-                <button id="zoomOut" class="bg-primary hover:bg-primary-dark text-white px-3 py-2 rounded-lg shadow-md transition-all duration-200 font-medium" title="縮小">🔍-</button>
-                <button id="zoomReset" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg shadow-md transition-all duration-200 font-medium" title="リセット">100%</button>
-            </div>
-            <div class="absolute top-2 left-2 z-10">
-                <button id="showHelp" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg shadow-md transition-all duration-200 font-medium" title="ヘルプ">❓</button>
-            </div>
-            <canvas id="canvas" width="1000" height="600"></canvas>
-        </div>
-
-        <!-- 下部コントロール -->
-        <div class="bottom-controls bg-white mx-4 mb-4 rounded-xl shadow-lg p-4 border-2 border-blue-200">
-            <div class="toolbar-enhanced flex flex-wrap gap-4 items-center justify-center">
-                <div class="tool-group bg-blue-50 p-3 rounded-lg border border-blue-200">
-                    <label class="text-sm font-semibold text-blue-700 mb-2 block">表示:</label>
-                    <button class="tool-button control-button bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-2 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="toggleSignalDisplay">信号値表示</button>
-                </div>
-
-                <div class="tool-group bg-blue-50 p-3 rounded-lg border border-blue-200">
-                    <label class="text-sm font-semibold text-blue-700 mb-2 block">ファイル:</label>
-                    <div class="flex gap-2">
-                        <button class="tool-button control-button bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-2 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="saveCircuit">保存</button>
-                        <button class="tool-button control-button bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-2 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="loadCircuit">読込</button>
-                    </div>
-                </div>
-
-                <div class="tool-group bg-blue-50 p-3 rounded-lg border border-blue-200">
-                    <label class="text-sm font-semibold text-blue-700 mb-2 block">テンプレート:</label>
-                    <div class="flex gap-2 flex-wrap items-center">
-                        <select id="templateSelect" class="border-2 border-blue-300 rounded-lg px-3 py-2 bg-white text-gray-700 font-medium focus:outline-none focus:ring-2 focus:ring-primary">
-                            <option value="">選択してください</option>
-                            <optgroup label="基本回路">
-                                <option value="half_adder">半加算器</option>
-                                <option value="full_adder">全加算器</option>
-                                <option value="mux2to1">2-to-1マルチプレクサ</option>
-                                <option value="decoder2to4">2-to-4デコーダ</option>
-                                <option value="sr_latch">SRラッチ</option>
-                            </optgroup>
-                            <optgroup label="回路パターン">
-                                <option value="all_patterns_abcde">🎯 全パターン表示 (A-E)</option>
-                                <option value="circuit_pattern_a">論理回路パターンA</option>
-                                <option value="circuit_pattern_b">論理回路パターンB</option>
-                                <option value="circuit_pattern_c">論理回路パターンC</option>
-                                <option value="circuit_pattern_d">論理回路パターンD</option>
-                                <option value="circuit_pattern_e">論理回路パターンE</option>
-                            </optgroup>
-                        </select>
-                        <button class="tool-button control-button bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-2 rounded-lg font-medium hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200" id="loadTemplate">読込</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="status-bar bg-gradient-to-r from-blue-800 to-blue-900 text-white p-4 flex flex-wrap justify-between items-center gap-4">
-            <div class="flex gap-6">
-                <span class="font-medium">配置済み回路: <span id="gateCount" class="text-yellow-300 font-bold">0</span>個</span>
-                <span class="font-medium">接続: <span id="connectionCount" class="text-yellow-300 font-bold">0</span>本</span>
-            </div>
-            <div class="simulation-controls flex gap-2 flex-wrap">
-                <button class="sim-button start-sim bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium shadow-md transition-all duration-200" id="simulate">シミュレート開始</button>
-                <button class="sim-button step-button bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium shadow-md transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed" id="stepForward" disabled>進む ▶</button>
-                <button class="sim-button step-button bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium shadow-md transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed" id="stepBackward" disabled>◀ 戻る</button>
-                <button class="sim-button reset-button bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium shadow-md transition-all duration-200" id="resetSim">リセット</button>
-            </div>
-        </div>
-
-        <!-- シミュレーション詳細表示 -->
-        <div id="simulationDetails" class="hidden mx-4 my-4 bg-white rounded-2xl shadow-xl p-6 border-2 border-blue-200">
-            <h3 class="text-2xl font-bold text-blue-800 mb-4">🔍 シミュレーション詳細 - 信号の流れ</h3>
-            <div class="step-controls flex flex-wrap gap-3 mb-4">
-                <div class="step-info bg-gradient-to-r from-yellow-100 to-yellow-200 border-2 border-yellow-400 rounded-lg px-4 py-2 text-yellow-900 font-medium" id="currentStepInfo">ステップ 0: 初期状態</div>
-                <button class="sim-button step-button bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium shadow-md transition-all duration-200 disabled:opacity-50" id="autoStep" disabled>自動進行</button>
-                <button class="sim-button reset-button bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium shadow-md transition-all duration-200 disabled:opacity-50" id="pauseAuto" disabled>一時停止</button>
-            </div>
-            <div id="simulationSteps"></div>
-        </div>
-
-        <!-- 動的真理値表 -->
-        <div id="dynamicTruthTable" class="dynamic-truth-table hidden mx-4 my-4 bg-white rounded-2xl shadow-xl p-6 border-l-4 border-primary">
-            <h3 class="text-2xl font-bold text-blue-800 text-center mb-4">📊 回路の真理値表</h3>
-            <div id="truthTableContent"></div>
-        </div>
-
-        <!-- キーボードショートカット -->
-        <div id="helpModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-            <div class="bg-white rounded-2xl p-6 max-w-2xl mx-4 shadow-2xl">
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-2xl font-bold text-blue-800">📚 ヘルプ</h3>
-                    <button id="closeHelp" class="text-gray-600 hover:text-gray-800 text-2xl font-bold">✕</button>
-                </div>
-                <div class="space-y-4">
-                    <div>
-                        <h4 class="text-lg font-bold text-blue-700 mb-2">⌨️ キーボードショートカット</h4>
-                        <div class="grid grid-cols-2 gap-2 text-sm">
-                            <div class="bg-blue-50 p-2 rounded"><kbd class="bg-white px-2 py-1 rounded border border-blue-300">D</kbd> ドラッグモード</div>
-                            <div class="bg-blue-50 p-2 rounded"><kbd class="bg-white px-2 py-1 rounded border border-blue-300">C</kbd> 接続モード</div>
-                            <div class="bg-blue-50 p-2 rounded"><kbd class="bg-white px-2 py-1 rounded border border-blue-300">Delete</kbd> 削除モード</div>
-                            <div class="bg-blue-50 p-2 rounded"><kbd class="bg-white px-2 py-1 rounded border border-blue-300">Ctrl+Z</kbd> 元に戻す</div>
+            </section>
+            <aside>
+                <section id="dynamicTruthTable">
+                    <h2>回路の真理値表</h2>
+                    <div id="inputControls"></div>
+                    <div id="truthTableContent"></div>
+                </section>
+                <section class="sim">
+                    <h2>信号の流れ</h2>
+                    <button id="simulate" disabled>シミュレート開始</button>
+                    <div id="simulationDetails" hidden>
+                        <div class="step-buttons">
+                            <button id="stepBackward">戻る</button>
+                            <span id="currentStepInfo" aria-live="polite"></span>
+                            <button id="stepForward">進む</button>
+                            <button id="autoStep">自動進行</button>
+                            <button id="pauseAuto">一時停止</button>
+                            <button id="resetSim">リセット</button>
                         </div>
+                        <div id="simulationSteps"></div>
                     </div>
-                    <div>
-                        <h4 class="text-lg font-bold text-blue-700 mb-2">💡 使い方のヒント</h4>
-                        <ul class="text-sm text-gray-700 space-y-1">
-                            <li>• ピンをクリックすると自動的に接続モードになります</li>
-                            <li>• 回路はドラッグで移動できます</li>
-                            <li>• 入力回路をクリックすると値が切り替わります</li>
-                            <li>• テンプレートから回路例を読み込めます</li>
-                            <li>• ズームボタンで拡大・縮小ができます</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
+                </section>
+            </aside>
         </div>
-
-        <!-- 教育パネル -->
-        <div class="education-panel mx-4 mb-6 bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-blue-200">
-            <div class="education-header bg-gradient-to-r from-primary to-blue-600 text-white p-4 cursor-pointer hover:from-blue-600 hover:to-blue-700 transition-all" id="toggleEducationPanel">
-                <div class="flex justify-between items-center">
-                    <h2 class="text-xl font-bold">🎓 論理回路ガイド - 回路図・ベン図・真理値表</h2>
-                    <span id="educationPanelToggle" class="text-2xl">▼</span>
-                </div>
-            </div>
-            <div class="education-content flex flex-wrap gap-6 p-6" id="educationContent">
+        <section class="guide">
+            <button id="toggleEducationPanel" aria-expanded="false" aria-controls="educationContent">論理回路ガイド　回路図・ベン図・真理値表</button>
+            <div id="educationContent" hidden>
                 <!-- AND回路 -->
-                <div class="logic-gate-card flex-1 min-w-[300px] bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border-2 border-blue-300 hover:border-primary hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-                    <div class="gate-title text-xl font-bold mb-4 text-center text-blue-800">AND回路（論理積）</div>
-                    <div class="gate-sections grid grid-cols-3 gap-4 items-start">
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">回路図</h4>
-                            <div class="circuit-symbol w-20 h-12 mx-auto mb-2 bg-white border-2 border-blue-300 rounded flex items-center justify-center">
+                <div class="logic-gate-card">
+                    <div class="gate-title">AND回路（論理積）</div>
+                    <div class="gate-sections">
+                        <div class="gate-section">
+                            <h4>回路図</h4>
+                            <div class="circuit-symbol">
                                 <svg width="70" height="40" viewBox="0 0 70 40">
                                     <path d="M5 5 L30 5 Q50 5 50 20 Q50 35 30 35 L5 35 Z"
-                                          fill="none" stroke="#374151" stroke-width="2"/>
-                                    <line x1="0" y1="12" x2="5" y2="12" stroke="#374151" stroke-width="2"/>
-                                    <line x1="0" y1="28" x2="5" y2="28" stroke="#374151" stroke-width="2"/>
-                                    <line x1="50" y1="20" x2="60" y2="20" stroke="#374151" stroke-width="2"/>
-                                    <text x="25" y="23" text-anchor="middle" fill="#374151" font-size="10">AND</text>
+                                          fill="none" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="0" y1="12" x2="5" y2="12" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="0" y1="28" x2="5" y2="28" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="50" y1="20" x2="60" y2="20" stroke="currentColor" stroke-width="2"/>
+                                    <text x="25" y="23" text-anchor="middle" fill="currentColor" font-size="10">AND</text>
                                 </svg>
                             </div>
                         </div>
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">ベン図</h4>
-                            <div class="venn-diagram w-20 h-12 mx-auto mb-2 relative">
+                        <div class="gate-section">
+                            <h4>ベン図</h4>
+                            <div class="venn-diagram">
                                 <svg width="80" height="50" viewBox="0 0 80 50">
-                                    <circle cx="25" cy="25" r="15" fill="rgba(59, 130, 246, 0.3)" stroke="#3b82f6" stroke-width="2"/>
-                                    <circle cx="35" cy="25" r="15" fill="rgba(239, 68, 68, 0.3)" stroke="#ef4444" stroke-width="2"/>
-                                    <ellipse cx="30" cy="25" rx="5" ry="8" fill="rgba(16, 185, 129, 0.8)"/>
-                                    <text x="18" y="15" fill="#3b82f6" font-size="8">A</text>
-                                    <text x="42" y="15" fill="#ef4444" font-size="8">B</text>
+                                    <defs><clipPath id="left-set"><circle cx="29" cy="25" r="18"/></clipPath></defs>
+                                    <circle cx="51" cy="25" r="18" fill="#059669" clip-path="url(#left-set)"/>
+                                    <circle cx="29" cy="25" r="18" fill="none" stroke="#106cc6" stroke-width="1.8"/>
+                                    <circle cx="51" cy="25" r="18" fill="none" stroke="#b42345" stroke-width="1.8"/>
+                                    <text x="17" y="29" fill="#106cc6" font-size="10">A</text>
+                                    <text x="56" y="29" fill="#b42345" font-size="10">B</text>
                                 </svg>
                             </div>
                         </div>
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">真理値表</h4>
-                            <table class="truth-table text-xs w-full border-collapse">
-                                <tr><th class="border border-blue-300 p-1 bg-blue-100 font-bold">A</th><th class="border border-blue-300 p-1 bg-blue-100 font-bold">B</th><th class="border border-blue-300 p-1 bg-blue-100 font-bold">A∧B</th></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center">0</td></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center">0</td></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center">0</td></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center bg-yellow-200 font-bold">1</td></tr>
+                        <div class="gate-section">
+                            <h4>真理値表</h4>
+                            <table class="truth-table">
+                                <tr><th>A</th><th>B</th><th>A∧B</th></tr>
+                                <tr><td>0</td><td>0</td><td>0</td></tr>
+                                <tr><td>0</td><td>1</td><td>0</td></tr>
+                                <tr><td>1</td><td>0</td><td>0</td></tr>
+                                <tr><td>1</td><td>1</td><td>1</td></tr>
                             </table>
                         </div>
                     </div>
                 </div>
 
                 <!-- OR回路 -->
-                <div class="logic-gate-card flex-1 min-w-[300px] bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border-2 border-blue-300 hover:border-primary hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-                    <div class="gate-title text-xl font-bold mb-4 text-center text-blue-800">OR回路（論理和）</div>
-                    <div class="gate-sections grid grid-cols-3 gap-4 items-start">
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">回路図</h4>
-                            <div class="circuit-symbol w-20 h-12 mx-auto mb-2 bg-white border-2 border-blue-300 rounded flex items-center justify-center">
+                <div class="logic-gate-card">
+                    <div class="gate-title">OR回路（論理和）</div>
+                    <div class="gate-sections">
+                        <div class="gate-section">
+                            <h4>回路図</h4>
+                            <div class="circuit-symbol">
                                 <svg width="70" height="40" viewBox="0 0 70 40">
-                                    <path d="M5 5 Q15 5 15 20 Q15 35 5 35 Q15 20 5 5"
-                                          fill="none" stroke="#374151" stroke-width="2"/>
-                                    <path d="M15 5 Q35 5 45 20 Q35 35 15 35"
-                                          fill="none" stroke="#374151" stroke-width="2"/>
-                                    <line x1="0" y1="12" x2="8" y2="12" stroke="#374151" stroke-width="2"/>
-                                    <line x1="0" y1="28" x2="8" y2="28" stroke="#374151" stroke-width="2"/>
-                                    <line x1="45" y1="20" x2="60" y2="20" stroke="#374151" stroke-width="2"/>
-                                    <text x="25" y="23" text-anchor="middle" fill="#374151" font-size="10">OR</text>
+                                    <path d="M5 5 Q30 5 45 20 Q30 35 5 35 Q15 20 5 5 Z"
+                                          fill="none" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="0" y1="12" x2="8" y2="12" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="0" y1="28" x2="8" y2="28" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="45" y1="20" x2="60" y2="20" stroke="currentColor" stroke-width="2"/>
+                                    <text x="25" y="23" text-anchor="middle" fill="currentColor" font-size="10">OR</text>
                                 </svg>
                             </div>
                         </div>
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">ベン図</h4>
-                            <div class="venn-diagram w-20 h-12 mx-auto mb-2 relative">
+                        <div class="gate-section">
+                            <h4>ベン図</h4>
+                            <div class="venn-diagram">
                                 <svg width="80" height="50" viewBox="0 0 80 50">
-                                    <circle cx="25" cy="25" r="15" fill="rgba(16, 185, 129, 0.6)" stroke="#10b981" stroke-width="2"/>
-                                    <circle cx="35" cy="25" r="15" fill="rgba(16, 185, 129, 0.6)" stroke="#10b981" stroke-width="2"/>
-                                    <text x="18" y="15" fill="#1f2937" font-size="8">A</text>
-                                    <text x="42" y="15" fill="#1f2937" font-size="8">B</text>
+                                    <circle cx="29" cy="25" r="18" fill="#88e1c1" stroke="#106cc6" stroke-width="1.8"/>
+                                    <circle cx="51" cy="25" r="18" fill="#88e1c1" stroke="#b42345" stroke-width="1.8"/>
+                                    <path d="M40 10.75 A18 18 0 0 1 40 39.25" fill="none" stroke="#106cc6" stroke-width="1.8"/>
+                                    <text x="17" y="29" fill="#113252" font-size="10">A</text>
+                                    <text x="56" y="29" fill="#113252" font-size="10">B</text>
                                 </svg>
                             </div>
                         </div>
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">真理値表</h4>
-                            <table class="truth-table text-xs w-full border-collapse">
-                                <tr><th class="border border-blue-300 p-1 bg-blue-100 font-bold">A</th><th class="border border-blue-300 p-1 bg-blue-100 font-bold">B</th><th class="border border-blue-300 p-1 bg-blue-100 font-bold">A∨B</th></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center">0</td></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center bg-yellow-200 font-bold">1</td></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center bg-yellow-200 font-bold">1</td></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center bg-yellow-200 font-bold">1</td></tr>
+                        <div class="gate-section">
+                            <h4>真理値表</h4>
+                            <table class="truth-table">
+                                <tr><th>A</th><th>B</th><th>A∨B</th></tr>
+                                <tr><td>0</td><td>0</td><td>0</td></tr>
+                                <tr><td>0</td><td>1</td><td>1</td></tr>
+                                <tr><td>1</td><td>0</td><td>1</td></tr>
+                                <tr><td>1</td><td>1</td><td>1</td></tr>
                             </table>
                         </div>
                     </div>
                 </div>
 
                 <!-- NOT回路 -->
-                <div class="logic-gate-card flex-1 min-w-[300px] bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border-2 border-blue-300 hover:border-primary hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-                    <div class="gate-title text-xl font-bold mb-4 text-center text-blue-800">NOT回路（否定）</div>
-                    <div class="gate-sections grid grid-cols-3 gap-4 items-start">
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">回路図</h4>
-                            <div class="circuit-symbol w-20 h-12 mx-auto mb-2 bg-white border-2 border-blue-300 rounded flex items-center justify-center">
+                <div class="logic-gate-card">
+                    <div class="gate-title">NOT回路（否定）</div>
+                    <div class="gate-sections">
+                        <div class="gate-section">
+                            <h4>回路図</h4>
+                            <div class="circuit-symbol">
                                 <svg width="70" height="40" viewBox="0 0 70 40">
                                     <polygon points="5,5 5,35 35,20"
-                                             fill="none" stroke="#374151" stroke-width="2"/>
+                                             fill="none" stroke="currentColor" stroke-width="2"/>
                                     <circle cx="40" cy="20" r="5"
-                                            fill="none" stroke="#374151" stroke-width="2"/>
-                                    <line x1="0" y1="20" x2="5" y2="20" stroke="#374151" stroke-width="2"/>
-                                    <line x1="45" y1="20" x2="60" y2="20" stroke="#374151" stroke-width="2"/>
-                                    <text x="20" y="25" text-anchor="middle" fill="#374151" font-size="8">NOT</text>
+                                            fill="none" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="0" y1="20" x2="5" y2="20" stroke="currentColor" stroke-width="2"/>
+                                    <line x1="45" y1="20" x2="60" y2="20" stroke="currentColor" stroke-width="2"/>
+                                    <text x="20" y="25" text-anchor="middle" fill="currentColor" font-size="8">NOT</text>
                                 </svg>
                             </div>
                         </div>
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">ベン図</h4>
-                            <div class="venn-diagram w-20 h-12 mx-auto mb-2 relative">
+                        <div class="gate-section">
+                            <h4>ベン図</h4>
+                            <div class="venn-diagram">
                                 <svg width="80" height="50" viewBox="0 0 80 50">
                                     <rect x="5" y="5" width="70" height="40" fill="rgba(16, 185, 129, 0.3)" stroke="#10b981" stroke-width="2"/>
                                     <circle cx="40" cy="25" r="15" fill="white" stroke="#ef4444" stroke-width="2"/>
@@ -316,20 +226,37 @@
                                 </svg>
                             </div>
                         </div>
-                        <div class="gate-section text-center">
-                            <h4 class="text-xs font-semibold text-blue-600 mb-2 uppercase tracking-wide">真理値表</h4>
-                            <table class="truth-table text-xs w-full border-collapse">
-                                <tr><th class="border border-blue-300 p-1 bg-blue-100 font-bold">A</th><th class="border border-blue-300 p-1 bg-blue-100 font-bold">¬A</th></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">0</td><td class="border border-blue-300 p-1 text-center bg-yellow-200 font-bold">1</td></tr>
-                                <tr><td class="border border-blue-300 p-1 text-center">1</td><td class="border border-blue-300 p-1 text-center">0</td></tr>
+                        <div class="gate-section">
+                            <h4>真理値表</h4>
+                            <table class="truth-table">
+                                <tr><th>A</th><th>¬A</th></tr>
+                                <tr><td>0</td><td>1</td></tr>
+                                <tr><td>1</td><td>0</td></tr>
                             </table>
                         </div>
                     </div>
                 </div>
             </div>
+        </section>
+    </main>
+    <dialog id="helpModal" aria-labelledby="helpTitle">
+        <div class="board-heading">
+            <h2 id="helpTitle">回路の作り方</h2>
+            <button id="closeHelp" aria-label="使い方を閉じる">×</button>
         </div>
-    </div>
-
+        <ol>
+            <li>「入力」「AND回路」「出力」などを選び、盤面の空いている場所を押します。同じ部品を続けて置けます。</li>
+            <li>右の出力ピン、次に別の部品の左の入力ピンを押します。出力は複数の部品へつなげます。</li>
+            <li>「移動」で部品をドラッグできます。入力部品を押すと0と1が切り替わります。真理値表の強調行を確認しましょう。</li>
+            <li>「シミュレート開始」で信号が伝わる順番を確認します。「–」は値がまだ決まっていないことを表します。</li>
+            <li>「全体表示」で回路全体が入る倍率にします。拡大中に盤面の空いている場所をドラッグすると表示位置を動かせます。</li>
+            <li>「削除」で部品か線を選びます。部品を消すと、その部品の配線も消えます。</li>
+        </ol>
+        <p>移動は D、接続は C、削除は Delete、操作の取り消しは Ctrl または ⌘ と Z、移動に戻るには Esc を押します。</p>
+        <p>共有端末では、必要な回路をファイルに保存してから「全クリア」で盤面を空にしてください。</p>
+    </dialog>
+    <script src="circuit.js"></script>
+    <script src="templates.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
