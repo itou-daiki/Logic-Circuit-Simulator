@@ -433,7 +433,20 @@ function updateTable() {
             cell.textContent = valueText(output);
         });
     }
-    area.append(table);
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.textContent = '真理値表をCSVで保存';
+    save.onclick = () => {
+        const header = [...circuit.inputs.map(g=>'入力 '+label(g)),...circuit.outputs.map(g=>'出力 '+label(g))];
+        const cells = [header,...rows.map(r=>[...r.inputs,...r.outputs].map(valueText))];
+        const csv = cells.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+        link.download = '真理値表.csv';
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+    };
+    area.append(table,save);
 }
 
 function displayStep() {
