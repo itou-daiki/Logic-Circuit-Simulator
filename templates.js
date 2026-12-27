@@ -1,5 +1,17 @@
 const circuitTemplates = {
-    // 既存テンプレート
+    first_not: {
+        name: "NOT回路",
+        description: "左の入力を押して、0と1を切り替えてみましょう。下の真理値表では、今の入力と出力の組が強調されます。",
+        gates: [
+            {id: 1, type: "INPUT", x: 20, y: 100, outputValue: 0},
+            {id: 2, type: "NOT", x: 145, y: 100, outputValue: 0},
+            {id: 3, type: "OUTPUT", x: 270, y: 100, outputValue: 0}
+        ],
+        connections: [
+            {fromGateId: 1, fromPin: 0, toGateId: 2, toPin: 0},
+            {fromGateId: 2, fromPin: 0, toGateId: 3, toPin: 0}
+        ]
+    },
     half_adder: {
         name: "半加算器",
         description: "出力1は和（A⊕B）、出力2は桁上がり（A∧B）です。",

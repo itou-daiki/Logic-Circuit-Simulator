@@ -466,6 +466,8 @@ function displayStep() {
 }
 
 function render() {
+    byId('firstStep').hidden = circuit.gates.length > 0;
+    byId('wireStep').hidden = circuit.gates.length === 0;
     byId('gateCount').textContent = circuit.gates.length;
     byId('connectionCount').textContent = circuit.connections.length;
     byId('undo').disabled = undoStack.length === 0;
@@ -511,6 +513,11 @@ byId('undo').onclick = () => {
     commit(undoStack.pop(), {remember:false});
 };
 byId('templateSelect').onchange = event => { byId('loadTemplate').disabled = !event.target.value; };
+byId('tryNot').onclick = () => {
+    byId('templateSelect').value = 'first_not';
+    byId('loadTemplate').disabled = false;
+    byId('loadTemplate').click();
+};
 byId('loadTemplate').onclick = () => {
     const template = circuitTemplates[byId('templateSelect').value];
     if (!template || (circuit.gates.length && !confirm('現在の回路を「' + template.name + '」に置き換えますか？'))) return;

@@ -99,6 +99,15 @@ async function run() {
             await count('gate',0);
             await count('connection',0);
             const select = page.getByLabel('テンプレート', {exact:true});
+            await click('tryNot');
+            await count('gate',3);
+            assert.deepEqual(await rows(), ['01','10']);
+            assert.equal(await current(), '0\t1');
+            assert.equal(await page.locator('#tryNot').isVisible(), false);
+            await point(53,127);
+            assert.equal(await current(), '1\t0');
+            await shot('not');
+            await click('clearAll');
             await select.selectOption('half_adder');
             await click('loadTemplate');
             assert.deepEqual(await rows(), ['0000','0110','1010','1101']);

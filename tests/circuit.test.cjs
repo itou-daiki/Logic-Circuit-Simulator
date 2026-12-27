@@ -97,3 +97,12 @@ for (const [name, expected] of Object.entries({
         assert.deepEqual(rows.map(row => row.outputs.join('')),expected);
     });
 }
+
+test('最初のNOT回路では0を1に、1を0に変える', () => {
+    const example = new Circuit(templates.first_not);
+    assert.equal(example.complete, true);
+    assert.deepEqual(example.truthTable(), [
+        {inputs: [0], outputs: [1]},
+        {inputs: [1], outputs: [0]}
+    ]);
+});

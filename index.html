@@ -21,6 +21,9 @@
                 <label for="templateSelect">テンプレート</label>
                 <select id="templateSelect">
                 <option value="">選択してください</option>
+                <optgroup label="初めての回路">
+                    <option value="first_not">NOT（入力と出力が逆）</option>
+                </optgroup>
                 <optgroup label="基本回路">
                     <option value="half_adder">半加算器</option>
                     <option value="full_adder">全加算器</option>
@@ -46,7 +49,10 @@
             </div>
         </div>
         <section id="quickStartGuide">
-            <p>部品を選んで盤面に配置し、右のピンから次の部品の左のピンへつなぎます。</p>
+            <div>
+                <p id="firstStep"><button id="tryNot">NOT回路を試す</button> 左の入力を押して、右の出力がどう変わるか確かめます。</p>
+                <p id="wireStep" hidden>自分でつなぐときは、部品を選んで盤面に置き、右のピンから次の部品の左のピンへつなぎます。</p>
+            </div>
             <button id="closeQuickStart" aria-label="クイックスタートを閉じる">×</button>
         </section>
         <div class="toolbar">
