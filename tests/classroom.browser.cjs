@@ -1,9 +1,10 @@
 // Start a static server on 127.0.0.1:19043 and run this script with Playwright installed.
-const { chromium } = require('playwright');
+const engine = process.env.BROWSER || 'chromium';
+const browserType = require('playwright')[engine];
 const assert = require('node:assert/strict');
 
 async function run() {
-    const browser = await chromium.launch();
+    const browser = await browserType.launch();
     const errors = [];
     try {
         for (const width of [1280, 390]) {
@@ -13,8 +14,9 @@ async function run() {
             page.on('pageerror', error => errors.push(error.message));
             await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
                 ? route.continue() : route.abort());
-            page.setDefaultTimeout(5000);
-            await page.goto('http://127.0.0.1:19043/');
+            page.setDefaultTimeout(20000);
+            await page.clock.install({time:new Date('2025-01-01T00:00:00Z')});
+            await page.goto(process.env.LESSON_URL || 'http://127.0.0.1:19043/');
             const shot = async name => {
                 if (process.env.SCREEN_DIR) await page.screenshot({path: process.env.SCREEN_DIR + '/logic-' + name + width + '.png'});
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
@@ -82,9 +84,15 @@ async function run() {
             await shot('step');
             await click('stepBackward');
             assert.match(await page.locator('#currentStepInfo').innerText(), /0 *\//);
+            // 実時間の負荷で2段目まで進まないよう、1段ずつブラウザの時計を進める。
+            await page.clock.pauseAt(new Date('2025-01-01T01:00:00Z'));
             await click('autoStep');
-            await page.locator('#currentStepInfo').filter({hasText:/1 *\//}).waitFor();
+            await page.clock.runFor(900);
+            assert.match(await page.locator('#currentStepInfo').innerText(), /1 *\//);
             await click('pauseAuto');
+            await page.clock.runFor(1000);
+            assert.match(await page.locator('#currentStepInfo').innerText(), /1 *\//);
+            await page.clock.resume();
             await click('resetSim');
             await page.reload();
             await count('gate',4);

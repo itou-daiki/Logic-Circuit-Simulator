@@ -12,6 +12,21 @@ const circuitTemplates = {
             {fromGateId: 2, fromPin: 0, toGateId: 3, toPin: 0}
         ]
     },
+    double_not: {
+        name: "NOT回路を2個",
+        description: "入力を変えると、NOT1とNOT2の出力はそれぞれどうなりますか？",
+        gates: [
+            {id: 1, type: "INPUT", x: 18, y: 100},
+            {id: 2, type: "NOT", x: 142, y: 100},
+            {id: 3, type: "NOT", x: 266, y: 100},
+            {id: 4, type: "OUTPUT", x: 390, y: 100}
+        ],
+        connections: [
+            {fromGateId: 1, fromPin: 0, toGateId: 2, toPin: 0},
+            {fromGateId: 2, fromPin: 0, toGateId: 3, toPin: 0},
+            {fromGateId: 3, fromPin: 0, toGateId: 4, toPin: 0}
+        ]
+    },
     half_adder: {
         name: "半加算器",
         description: "出力1は和（A⊕B）、出力2は桁上がり（A∧B）です。",
@@ -35,8 +50,8 @@ const circuitTemplates = {
             {fromGateId: 1, fromPin: 0, toGateId: 4, toPin: 0},
             {fromGateId: 2, fromPin: 0, toGateId: 4, toPin: 1},
             {fromGateId: 3, fromPin: 0, toGateId: 5, toPin: 0},
-            {fromGateId: 4, fromPin: 0, toGateId: 6, toPin: 0},
-            {fromGateId: 5, fromPin: 0, toGateId: 6, toPin: 1},
+            {fromGateId: 4, fromPin: 0, toGateId: 6, toPin: 1},
+            {fromGateId: 5, fromPin: 0, toGateId: 6, toPin: 0},
             {fromGateId: 6, fromPin: 0, toGateId: 7, toPin: 0}
         ]
     },

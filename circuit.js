@@ -58,6 +58,17 @@ class Circuit {
             remaining = remaining.filter(gate => !visited.has(gate.id));
         }
         this.feedback = remaining.length > 0;
+        // 残った部品には帰還の先の出力も含まれる。自分自身に戻る部品だけを示す。
+        this.loopGates = remaining.filter(gate => {
+            const seen = new Set();
+            const reachesSelf = id => {
+                if (id === gate.id) return true;
+                if (id === null || seen.has(id) || visited.has(id)) return false;
+                seen.add(id);
+                return this.sources.get(id).some(reachesSelf);
+            };
+            return this.sources.get(gate.id).some(reachesSelf);
+        });
         this.memory = new Map();
         if (this.feedback && data.memory !== undefined) {
             if (!Array.isArray(data.memory) || data.memory.length !== this.gates.length
@@ -76,7 +87,8 @@ class Circuit {
             const next = new Map(values);
             for (const { id, type } of gates) {
                 const pins = this.sources.get(id).map(source => values.get(source) ?? null);
-                next.set(id, calculate(type, pins));
+                // 配線途中では片方が0のANDなども保留。完成したラッチの初期化とは区別する。
+                next.set(id, !this.complete && pins.includes(null) ? null : calculate(type, pins));
             }
             return next;
         };
@@ -90,7 +102,11 @@ class Circuit {
                 values = next;
                 steps.push({ values, gates: changed });
             }
-            return { values: steps[0].values, steps, stable: false };
+            // 変化が止まらない部分とその先には、直前の状態を結果として残さない。
+            values = new Map(this.gates.map(gate => [gate.id, null]));
+            this.inputs.forEach((gate, i) => values.set(gate.id, inputs[i]));
+            for (const gates of this.layers) values = advance(gates);
+            return { values, steps, stable: false };
         }
         for (const gates of this.layers) {
             values = advance(gates);
@@ -110,8 +126,10 @@ class Circuit {
 
     snapshot(result) {
         const data = this.toJSON();
-        if (this.feedback && result.stable) {
-            data.memory = this.gates.map(gate => result.values.get(gate.id));
+        if (this.feedback) {
+            // 安定しなかった場合は同じ初期状態から再評価し、再読込や取り消しでも検出する。
+            const memory = result.stable ? result.values : result.steps[0].values;
+            data.memory = this.gates.map(gate => memory.get(gate.id));
         }
         return data;
     }

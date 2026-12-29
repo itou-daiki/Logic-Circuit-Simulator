@@ -106,3 +106,73 @@ test('最初のNOT回路では0を1に、1を0に変える', () => {
         {inputs: [1], outputs: [0]}
     ]);
 });
+
+test('帰還が安定しないとき、直前の0を出力せず再読込でも警告を維持する', () => {
+    // 入力1の間は OR=1, NOT=0。入力0で OR と NOT が互いの値を変え続ける。
+    const data = {
+        gates: [gate(1,'INPUT',1), gate(2,'OR'), gate(3,'NOT'), gate(4,'OUTPUT')],
+        connections: [connect(1,2), connect(3,2,1), connect(2,3), connect(3,4)]
+    };
+    const ready = new Circuit(data).evaluate();
+    assert.equal(ready.values.get(4), 0);
+    data.gates[0].outputValue = 0;
+    const loop = new Circuit(data);
+    const result = loop.evaluate(undefined, ready.values);
+    assert.equal(result.stable, false);
+    assert.equal(result.values.get(4), null);
+    const restored = new Circuit(JSON.parse(JSON.stringify(loop.snapshot(result))));
+    assert.equal(restored.evaluate().stable, false);
+    assert.equal(restored.evaluate().values.get(4), null);
+    assert.equal(restored.evaluate([1]).values.get(4), 0);
+    assert.deepEqual(restored.truthTable(), []);
+});
+
+test('未配線のAND・ORは片方の入力だけで完成した出力に見せない', () => {
+    for (const [type, value] of [['AND',0],['OR',1]]) {
+        const data = binary(type);
+        data.gates[0].outputValue = value;
+        data.connections.splice(1,1);
+        const circuit = new Circuit(data);
+        assert.equal(circuit.evaluate().values.get(3), null);
+        assert.equal(circuit.evaluate().values.get(4), null);
+        assert.deepEqual(circuit.truthTable(), []);
+    }
+});
+
+test('1～4入力を分岐し、全部品の値・真理値表・保存後の結果が順序によらず一致する', () => {
+    for (let n = 1; n <= 4; n++) {
+        // 各入力をそのまま出力し、もう一枝をNOTに通す。入力順と出力順だけを固定する。
+        const sources = Array.from({length:n}, (_,i) => gate(i+1,'INPUT'));
+        const inverters = sources.map(g => gate(g.id+10,'NOT'));
+        const outputs = sources.flatMap(g => [gate(g.id+20,'OUTPUT'),gate(g.id+30,'OUTPUT')]);
+        const wires = sources.flatMap(g => [connect(g.id,g.id+20),connect(g.id,g.id+10),connect(g.id+10,g.id+30)]);
+        for (const reversed of [false,true]) {
+            const circuit = new Circuit({
+                gates:reversed ? [...outputs,...inverters,...sources] : [...sources,...inverters,...outputs],
+                connections:reversed ? [...wires].reverse() : wires
+            });
+            const table = circuit.truthTable();
+            assert.equal(table.length,2**n);
+            const restored = new Circuit(JSON.parse(JSON.stringify(circuit.snapshot(circuit.evaluate()))));
+            assert.deepEqual(restored.truthTable(),table);
+            for (let i = 0; i < 2**n; i++) {
+                const bits = Array.from(i.toString(2).padStart(n,'0'), Number);
+                const expected = bits.flatMap(bit => bit ? [1,0] : [0,1]);
+                assert.deepEqual(table[i], { inputs:bits, outputs:expected });
+                const {steps, values} = restored.evaluate(bits);
+                assert.deepEqual(outputs.map(g => values.get(g.id)), expected);
+                assert.deepEqual(inverters.map(g => steps[1].values.get(g.id)), bits.map(v => 1-v));
+                assert.ok(inverters.every(g => steps[0].values.get(g.id) === null));
+            }
+        }
+    }
+});
+
+test('5入力のときはシミュレーションを保ち、表の先頭16行だけを見せない', () => {
+    const c = new Circuit({
+        gates:[1,2,3,4,5].map(id => gate(id,'INPUT')).concat(gate(6,'OUTPUT')),
+        connections:[connect(5,6)]
+    });
+    assert.deepEqual(c.truthTable(),[]);
+    assert.equal(c.evaluate([0,0,0,0,1]).values.get(6),1);
+});

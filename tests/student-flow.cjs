@@ -17,7 +17,7 @@ test('NOT回路の真理値表を保存', async t => {
         return readFile(await file.path(),'utf8');
     }
     await p.click('#tryNot');
-    const csv=await download('#truthTableContent button');
+    const csv=await download('#truthTableContent > button');
     const rows=csv.trim().split(/\r?\n/);
     assert.equal(rows.length,3);
     assert.equal(rows[0],'"入力1","出力1"');

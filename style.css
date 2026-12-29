@@ -116,9 +116,10 @@ select { background: var(--surface); border-radius: 5px; border: 1px solid var(-
 #modeIndicator.warning { color: var(--error); }
 .canvas-container { position: relative; width: 100%; height: 404px; border: 1px solid var(--rule); overflow: auto; background: var(--tint); }
 #canvas { display: block; touch-action: none; cursor: crosshair; }
-.counts { gap: 1.25rem; margin-top: .65rem; }
+.counts { flex-wrap: wrap; gap: .5rem; margin-top: .65rem; }
 .counts b { color: var(--ink); font-size: .98rem; }
 .counts button { margin-left: auto; color: var(--deep); font-size: .8125rem; }
+.counts button + button { margin-left: 0; }
 aside { border-left: 1px solid var(--rule); padding-left: 1.5rem; }
 aside h2 { margin-bottom: .75rem; }
 #truthTableContent { overflow: auto; }
@@ -141,7 +142,14 @@ aside h2 { margin-bottom: .75rem; }
 #signalSummary span:last-child { color: var(--deep); }
 #signalSummary b { display: block; font: 700 1.4rem/1.4 ui-monospace, monospace; }
 #truthTableContent td { font-size: 1rem; }
-#truthTableContent button { margin-top: .65rem; }
+#truthTableContent > button { margin-top: .65rem; }
+#truthTableContent caption { color: var(--muted); font-size: .78rem; padding: .5rem 0; text-align: left; }
+#truthTableContent tbody tr { cursor: pointer; }
+#truthTableContent tbody tr:not([aria-current]):hover { background: var(--tint); }
+#truthTableContent tbody tr:focus-within { outline: 2px solid var(--deep); outline-offset: -2px; }
+#truthTableContent tbody td:first-child { padding: 0; min-width: 2.7rem; }
+#truthTableContent tbody button { border: 0; background: none; width: 100%; padding: 0; font: inherit; }
+#truthTableContent tbody button:focus-visible { outline-offset: -3px; }
 tr[aria-current=true] td:first-child { position: relative; }
 tr[aria-current=true] td:first-child::before {
     content: ""; position: absolute; left: 3px; top: calc(50% - 5px);
@@ -153,13 +161,22 @@ th { background: var(--tint); border-top: 2px solid var(--blue); }
 .output { color: var(--deep); font-weight: 700; }
 .output.first { border-left: 1px solid var(--rule); }
 tr[aria-current=true] { background: var(--hover); font-weight: 700; box-shadow: inset 3px 0 var(--blue); }
-.sim { margin-top: 1.35rem; }
-#simulate { width: 100%; }
+.sim { margin-top: .75rem; border-top: 1px solid var(--rule); padding-top: .75rem; }
+.sim-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+#simulate { min-width: 10rem; }
+#simulationDetails { display: grid; grid-template-columns: minmax(16rem,1fr) 2fr; align-items: center; gap: 1rem; }
 .step-buttons { display: grid; grid-template-columns: repeat(3,1fr); align-items: center; gap: .4rem; margin: .65rem 0; }
 .step-buttons button { padding-inline: .25rem; font-size: .8rem; }
 #currentStepInfo { text-align: center; font-size: .875rem; font-variant-numeric: tabular-nums; }
-#simulationSteps { max-height: 16rem; overflow-y: auto; }
-#simulationSteps b { display: block; color: var(--ink); }
+#simulationSteps { max-height: 12rem; overflow-y: auto; font-weight: 700; font-size: 1rem; color: var(--ink); }
+#simulationSteps div {
+    padding: .18rem 0 .18rem .65rem;
+    border-left: 4px solid #da8400;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+#simulationSteps div + div { margin-top: .3rem; }
 .guide { margin-top: 1.2rem; border-block: 1px solid var(--rule); }
 #toggleEducationPanel { padding: 1rem .35rem; width: 100%; text-align: left; color: var(--deep); border: none; }
 #toggleEducationPanel::before { content: "＋"; margin-right: .65rem; }
@@ -174,11 +191,9 @@ dialog { width: min(92vw, 36rem); background: var(--surface); color: var(--ink);
 dialog::backdrop { background: rgb(5 20 38 / .55); }
 dialog ol { padding-left: 1.3rem; }
 dialog li, dialog p { margin-bottom: .8rem; }
-@media (max-width: 1030px) {
+@media (max-width: 959px) {
     .workbench { grid-template-columns: minmax(0,1fr); }
-    aside { padding: 0; border: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
-    aside > section { min-width: 0; }
-    .sim { margin-top: 0; }
+    aside { padding: 0; border: 0; }
 }
 @media (max-width: 760px) {
     button, select { font-size: .8rem; padding: .4rem; min-height: 44px; }
@@ -196,13 +211,39 @@ dialog li, dialog p { margin-bottom: .8rem; }
     h2 { font-size: 1.05rem; }
     .canvas-container { height: 310px; }
     #modeIndicator { font-size: .8rem; }
-    .counts { gap: .65rem; font-size: .75rem; }
-    aside { grid-template-columns: minmax(0,1fr); }
+    .counts { font-size: .75rem; }
+    .counts button { padding-inline: .4rem; }
+    #simulationDetails { display: block; }
+    #simulationSteps { font-size: .9rem; }
 }
 @media (max-width: 365px) {
     .header h1 { font-size: 1rem; }
+    .counts button { padding-inline: .2rem; font-size: .75rem; }
     #zoomFit { padding-inline: .35rem; }
     #zoomReset { min-width: 3.7rem; }
     .header button { padding-inline: .1rem; }
     .parts button, .modes button { font-size: .72rem; }
 }
+
+#wireEditor { width: min(94vw, 24rem); padding: 1.1rem; }
+#wireEditor label { display: block; margin: .85rem 0 .25rem; font-size: .9rem; }
+#wireEditor select {
+    appearance: none;
+    width: 100%;
+    min-height: 44px;
+    font-size: 1rem;
+    padding-right: 2rem;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-size: 6px 6px;
+    background-position: right 18px center, right 12px center;
+    background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+    #wireEditor select { appearance: auto; }
+}
+#wireStatus { margin: .8rem 0 1rem; color: var(--ink); }
+.wire-actions { display: flex; gap: .45rem; flex-wrap: wrap; }
+.wire-actions button { flex: auto; min-height: 44px; padding-inline: .4rem; }
+#removeWire { color: var(--error); }
+#applyWire { color: white; background: var(--blue); }

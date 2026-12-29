@@ -19,6 +19,7 @@ let startPin = null;
 let pointer = null;
 let drag = null;
 let pan = null;
+let tap = null;
 let zoom = 1;
 let fitToBoard = true;
 let showSignals = true;
@@ -29,7 +30,8 @@ let scale = 1;
 function label(gate) {
     if (gate.type === 'INPUT') return '入力' + (circuit.inputs.indexOf(gate) + 1);
     if (gate.type === 'OUTPUT') return '出力' + (circuit.outputs.indexOf(gate) + 1);
-    return gate.type;
+    const same = circuit.gates.filter(item => item.type === gate.type);
+    return same.length > 1 ? gate.type + (same.indexOf(gate) + 1) : gate.type;
 }
 
 function valueText(value) {
@@ -43,6 +45,8 @@ function notice(message, warning = false) {
 
 function setMode(next) {
     mode = next;
+    tap = null;
+    pan = null;
     drag = null;
     startPin = null;
     pointer = null;
@@ -84,6 +88,7 @@ function commit(next, { remember = true, retainSignals = false } = {}) {
     }
     pause();
     step = null;
+    tap = null;
     startPin = null;
     drag = null;
     circuit = next;
@@ -173,17 +178,18 @@ function wirePath(wire) {
 }
 
 // 曲線上を少しずつずらして、交差する線や部品の上に信号値が重ならないようにする。
-function signalPosition({ from, to, bend, reverse }, taken) {
-    const candidates = reverse ? [.25, .75, .35, .65] : [.5, .35, .65, .25, .75];
+function signalPosition({ from, to, bend, reverse, curve }, taken, paths) {
+    const candidates = reverse ? [.25, .75, .35, .65] : [.5, .35, .65, .25, .75, .15, .85];
     for (const t of candidates) {
         const u = 1 - t;
         const x = u**3*from.x + 3*u*u*t*(from.x+bend) + 3*u*t*t*(to.x-bend) + t**3*to.x;
         const y = (u**3 + 3*u*u*t)*from.y + (3*u*t*t + t**3)*to.y;
-        if (taken.some(point => Math.hypot(point.x - x, point.y - y) < 23)) continue;
+        if (taken.some(point => Math.hypot(point.x - x, point.y - y) < 27)) continue;
         if (circuit.gates.some(g => {
             const p = gatePosition(g);
-            return x > p.x - 14 && x < p.x + gateWidth + 14 && y > p.y - 12 && y < p.y + gateHeight + 12;
+            return x > p.x - 19 && x < p.x + gateWidth + 19 && y > p.y - 13 && y < p.y + gateHeight + 13;
         })) continue;
+        if (paths.some(p => p.curve !== curve && ctx.isPointInStroke(p.curve,x,y))) continue;
         taken.push({x,y});
         return {x,y};
     }
@@ -219,19 +225,37 @@ function draw() {
         ctx.font = '14px sans-serif';
         ctx.fillText('部品を選び、ここに配置します', width/2, height/2);
     }
-    const labels = [];
-    for (const wire of circuit.connections) {
-        const path = wirePath(wire);
+    const paths = circuit.connections.map(wirePath);
+    for (const [i,wire] of circuit.connections.entries()) {
         const value = values.get(wire.fromGateId);
-        ctx.lineWidth = value === 1 ? 3.5 : 2;
+        const thickness = value === 1 ? 4.5 : 2.5;
+        // 交差する2本の境界を空け、出力ピンからの分岐と区別する。
+        ctx.strokeStyle = color('tint');
+        ctx.setLineDash([]);
+        ctx.lineWidth = thickness + 5;
+        ctx.stroke(paths[i].curve);
+        ctx.lineWidth = thickness;
+        ctx.setLineDash(value === null ? [5,5] : []);
         ctx.strokeStyle = value === 1 ? signal : wireColor;
-        ctx.stroke(path.curve);
-        const point = showSignals && signalPosition(path, labels);
-        if (point) {
-            const { x, y } = point;
-            disk(x,y,10,value === 1 ? '#106cc6' : '#546276');
-            ctx.fillStyle = '#fff';
-            ctx.font = 'bold 13px sans-serif';
+        ctx.stroke(paths[i].curve);
+    }
+    ctx.setLineDash([]);
+    if (showSignals) {
+        // 交差点を接続点と誤読しないよう、他の配線から離して数値を描く。
+        const labels = [];
+        ctx.save();
+        ctx.resetTransform();
+        ctx.lineWidth = 28;
+        const positions = paths.map(path => signalPosition(path,labels,paths));
+        ctx.restore();
+        for (const [i,point] of positions.entries()) {
+            if (!point) continue;
+            const {x,y} = point;
+            const value = values.get(circuit.connections[i].fromGateId);
+            disk(x,y,12,value === 1 ? '#106cc6' : '#546276');
+            if (value !== 1) disk(x,y,10,'#fff');
+            ctx.fillStyle = value === 1 ? '#fff' : '#26384f';
+            ctx.font = 'bold 16px sans-serif';
             ctx.fillText(valueText(value), x,y);
         }
     }
@@ -248,26 +272,30 @@ function draw() {
     for (const gate of circuit.gates) {
         const { x, y } = gatePosition(gate);
         const highlight = step !== null && result.steps[step].gates.includes(gate);
-        if (highlight) {
+        const uncertainLoop = circuit.loopGates.includes(gate) && result.values.get(gate.id) === null;
+        if (highlight || uncertainLoop) {
             ctx.lineWidth = 3;
-            ctx.strokeStyle = '#da8400';
+            ctx.strokeStyle = uncertainLoop ? color('error') : '#da8400';
             ctx.strokeRect(x-4, y-4, gateWidth+8, gateHeight+8);
         }
         ctx.fillStyle = colors[gate.type];
         ctx.fillRect(x,y,gateWidth,gateHeight);
         ctx.fillStyle = '#fff';
-        ctx.font = 'bold 14px sans-serif';
+        ctx.font = 'bold 16px sans-serif';
         const terminal = gate.type === 'INPUT' || gate.type === 'OUTPUT';
-        ctx.fillText(label(gate),x+40,y+(terminal ? 18 : 30));
-        if (terminal) {
-            ctx.font = 'bold 21px sans-serif';
+        const withValue = terminal || showSignals;
+        ctx.fillText(label(gate),x+40,y+(withValue ? 17 : 30),60);
+        if (withValue) {
+            ctx.font = 'bold 24px sans-serif';
             ctx.fillText(valueText(values.get(gate.id)),x+40,y+41);
         }
         for (const pin of pins(gate)) {
             const selected = startPin?.gate === gate && pin.output;
             const sourceId = pin.output ? gate.id : circuit.sources.get(gate.id)[pin.index];
-            disk(pin.x,pin.y,8,selected ? '#ffc44a' : '#fff');
-            disk(pin.x,pin.y,5.5,values.get(sourceId) === 1 ? '#106cc6' : '#596d86');
+            if (selected) disk(pin.x,pin.y,12,'#ffc44a');
+            disk(pin.x,pin.y,8,'#fff');
+            disk(pin.x,pin.y,6,sourceId === null ? '#b42345' : values.get(sourceId) === 1 ? '#106cc6' : '#596d86');
+            if (values.get(sourceId) !== 1) disk(pin.x,pin.y,3.5,'#fff');
         }
     }
     ctx.restore();
@@ -278,19 +306,102 @@ function position(event) {
     return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
 }
 
-function connect(pin) {
+function pinName(gate, index) {
+    return label(gate) + (inputCount[gate.type] === 2 ? (index ? '・下' : '・上') : '');
+}
+
+const wireEditor = byId('wireEditor');
+const wireSource = byId('wireSource');
+const wireTarget = byId('wireTarget');
+
+function wireSelection() {
+    const from = circuit.byId.get(Number(wireSource.value));
+    const [id, index] = wireTarget.value.split(':').map(Number);
+    const to = circuit.byId.get(id);
+    const current = circuit.byId.get(circuit.sources.get(id)?.[index]);
+    return { from, to, index, current };
+}
+
+function reviewWire() {
+    const { from, to, current } = wireSelection();
+    const status = byId('wireStatus');
+    const apply = byId('applyWire');
+    byId('removeWire').disabled = !current;
+    apply.disabled = !from || !to || from === to || current === from;
+    apply.textContent = current ? '付け替える' : 'つなぐ';
+    if (!to) status.textContent = '接続先のピンを選んでください。';
+    else if (from === to) status.textContent = '同じ部品にはつなげません。';
+    else if (current) status.textContent = '現在は' + label(current) + 'から接続しています。';
+    else status.textContent = 'このピンは未接続です。';
+}
+
+function openWires(from, to, index) {
+    pause();
+    displayStep();
+    setMode('drag');
+    wireSource.replaceChildren(new Option('接続元を選択', ''));
+    wireTarget.replaceChildren(new Option(to ? label(to) + 'のピンを選択' : '接続先を選択', ''));
+    for (const gate of circuit.gates) {
+        if (gate.type !== 'OUTPUT') wireSource.add(new Option(label(gate), gate.id));
+        circuit.sources.get(gate.id).forEach((_, i) => {
+            if (!to || gate === to) wireTarget.add(new Option(pinName(gate,i), gate.id + ':' + i));
+        });
+    }
+    if (from) wireSource.value = String(from.id);
+    if (to && index !== undefined) wireTarget.value = to.id + ':' + index;
+    reviewWire();
+    wireEditor.showModal();
+    (from ? wireTarget : wireSource).focus();
+}
+
+function changeWire(from, to, index) {
+    const name = pinName(to,index);
+    if (edit(data => {
+        const i = data.connections.findIndex(w => w.toGateId === to.id && w.toPin === index);
+        if (!from) data.connections.splice(i,1);
+        else {
+            const wire = {fromGateId:from.id, fromPin:0, toGateId:to.id, toPin:index};
+            if (i === -1) data.connections.push(wire);
+            else data.connections[i] = wire;
+        }
+    })) {
+        setMode('drag');
+        notice(from ? label(circuit.byId.get(from.id)) + ' → ' + name + ' に接続しました。'
+            : name + ' の配線を外しました。');
+    }
+}
+
+byId('editWires').onclick = () => openWires(startPin?.gate);
+wireSource.onchange = wireTarget.onchange = reviewWire;
+byId('cancelWire').onclick = () => wireEditor.close();
+byId('applyWire').onclick = () => {
+    const { from, to, index } = wireSelection();
+    wireEditor.close();
+    changeWire(from, to, index);
+};
+byId('removeWire').onclick = () => {
+    const { to, index } = wireSelection();
+    wireEditor.close();
+    changeWire(null, to, index);
+};
+
+function connect(pin, touch, ambiguous) {
     if (!startPin) {
         if (!pin.output) return notice('接続　先に右の出力ピンを押してください。', true);
         setMode('connect');
         startPin = pin;
-        notice('接続　' + label(pin.gate) + 'から、別の部品の左の入力ピンを選んでください。');
+        notice(label(pin.gate) + 'から、別の部品の左のピンを選びます。');
     } else {
-        const from = startPin;
+        const from = startPin.gate;
         startPin = null;
+        pointer = null;
         if (pin.output) notice('出力同士はつなげません。右の出力ピンから選び直してください。', true);
-        else if (edit(data => data.connections.push({
-            fromGateId: from.gate.id, fromPin: from.index, toGateId: pin.gate.id, toPin: pin.index
-        }))) setMode('drag');
+        else if (from === pin.gate) notice('同じ部品にはつなげません。接続元から選び直してください。', true);
+        else if (ambiguous || (touch && zoom < .85 && inputCount[pin.gate.type] === 2)) {
+            openWires(from, pin.gate);
+        } else if (circuit.sources.get(pin.gate.id)[pin.index] !== null) {
+            openWires(from, pin.gate, pin.index);
+        } else changeWire(from, pin.gate, pin.index);
     }
     draw();
 }
@@ -305,12 +416,13 @@ function removeAt(gate, point) {
         ctx.save();
         ctx.resetTransform();
         ctx.lineWidth = 22 / zoom;
-        const index = circuit.connections.findLastIndex(wire => {
+        const matches = circuit.connections.filter(wire => {
             const { curve } = wirePath(wire);
             return ctx.isPointInStroke(curve,point.x,point.y);
         });
         ctx.restore();
-        if (index >= 0) edit(data => data.connections.splice(index,1));
+        if (matches.length > 1) notice('配線が重なっています。線が離れた場所を押すか、「配線を編集」で接続先を選んでください。', true);
+        else if (matches.length === 1) edit(data => data.connections.splice(circuit.connections.indexOf(matches[0]),1));
         else notice('削除　消したい部品か配線の上を押してください。', true);
     }
 }
@@ -327,15 +439,29 @@ function overlaps(point, exceptId) {
         Math.abs(point.x-g.x) < gateWidth && Math.abs(point.y-g.y) < gateHeight);
 }
 
-canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    const point = position(event);
+function hitTest(point, touch) {
     const gates = [...circuit.gates].reverse();
     const gate = gates.find(g => point.x >= g.x && point.x <= g.x+gateWidth && point.y >= g.y && point.y <= g.y+gateHeight);
+    const distance = p => Math.hypot(p.x-point.x,p.y-point.y)*zoom;
+    const nearby = gates.flatMap(pins).filter(p => distance(p) <= Math.min(zoom*25,touch ? 15 : 10))
+        .sort((a,b) => distance(a) - distance(b));
+    const [pin, next] = nearby;
+    const ambiguous = next && distance(next) - distance(pin) < (touch ? 6 : 2);
+    return {gate, pin, ambiguous, next};
+}
+
+function tapBoard(point, touch) {
+    const {gate, pin, ambiguous, next} = hitTest(point,touch);
+    if (ambiguous && next.gate !== pin.gate && mode === 'connect') return openWires(startPin?.gate);
+    if (mode === 'delete' && pin && !pin.output && circuit.sources.get(pin.gate.id)[pin.index] !== null) {
+        return openWires(null, pin.gate, ambiguous ? undefined : pin.index);
+    }
     if (mode === 'delete') return removeAt(gate, point);
-    const pin = gates.flatMap(pins).find(p => Math.hypot(p.x-point.x,p.y-point.y) <= Math.min(15, 10/zoom));
-    if (pin) return connect(pin);
+    if (pin) return connect(pin, touch, ambiguous);
     if (mode === 'connect') {
+        if (startPin && gate && gate.type !== 'INPUT') {
+            return openWires(startPin.gate, gate, inputCount[gate.type] === 1 ? 0 : undefined);
+        }
         setMode('drag');
         return;
     }
@@ -347,23 +473,33 @@ canvas.addEventListener('pointerdown', event => {
         }))) setMode(mode);
         return;
     }
-    if (!gate && (board.scrollWidth > board.clientWidth || board.scrollHeight > board.clientHeight)) {
-        canvas.setPointerCapture(event.pointerId);
-        pan = { x: event.clientX + board.scrollLeft, y: event.clientY + board.scrollTop, id: event.pointerId };
-    }
-    if (gate) {
-        canvas.setPointerCapture(event.pointerId);
+}
+
+canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const point = position(event);
+    const touch = event.pointerType === 'touch';
+    const {gate, pin} = hitTest(point,touch);
+    canvas.setPointerCapture(event.pointerId);
+    if (mode === 'drag' && gate && !pin) {
         drag = { id: gate.id, pointerId: event.pointerId, origin: point, moved: false };
+    } else {
+        // 指を離すまで配置・配線・削除を確定しない。動かしたときは操作を取り消す。
+        tap = { id:event.pointerId, point, touch };
+        if (!gate && !pin && (board.scrollWidth > board.clientWidth || board.scrollHeight > board.clientHeight)) {
+            pan = { x: event.clientX + board.scrollLeft, y: event.clientY + board.scrollTop, id: event.pointerId };
+        }
     }
 });
 
 canvas.addEventListener('pointermove', event => {
     if (!event.isPrimary) return;
-    if (pan?.id === event.pointerId) {
+    pointer = position(event);
+    if (tap && Math.hypot(pointer.x-tap.point.x, pointer.y-tap.point.y)*zoom > 8) tap = null;
+    if (!tap && pan?.id === event.pointerId) {
         board.scrollTo(pan.x - event.clientX, pan.y - event.clientY);
         return;
     }
-    pointer = position(event);
     if (drag && event.pointerId === drag.pointerId) {
         const gate = circuit.byId.get(drag.id);
         const dx = pointer.x - drag.origin.x;
@@ -376,6 +512,13 @@ canvas.addEventListener('pointermove', event => {
 
 canvas.addEventListener('pointerup', event => {
     if (pan?.id === event.pointerId) pan = null;
+    if (tap?.id === event.pointerId) {
+        const {point, touch} = tap;
+        tap = null;
+        const end = position(event);
+        if (Math.hypot(end.x-point.x,end.y-point.y)*zoom <= 8) tapBoard(point,touch);
+        return;
+    }
     if (!drag || event.pointerId !== drag.pointerId) return;
     const {id, moved, position: spot} = drag;
     drag = null;
@@ -385,7 +528,7 @@ canvas.addEventListener('pointerup', event => {
     } else if (!moved && gate.type === 'INPUT') toggleInput(id);
     else draw();
 });
-canvas.addEventListener('pointercancel', () => { pan = null; drag = null; draw(); });
+canvas.addEventListener('pointercancel', () => { tap = null; pan = null; drag = null; draw(); });
 
 function updateTable() {
     const inputs = byId('inputControls');
@@ -410,11 +553,25 @@ function updateTable() {
         const info = document.createElement('p');
         info.className = 'empty-state';
         if (!circuit.gates.length) info.textContent = '入力と出力をつなぐと、ここに真理値表が表示されます。テンプレートからも始められます。';
-        else if (!circuit.complete) info.textContent = '入力と出力を置き、各部品の左のピンをすべてつないでください。';
+        else if (!circuit.complete) {
+            const missing = [];
+            if (!circuit.inputs.length) missing.push('入力を置いてください。');
+            if (!circuit.outputs.length) missing.push('出力を置いてください。');
+            const targets = circuit.gates.flatMap(g => circuit.sources.get(g.id)
+                .flatMap((source,i) => source === null ? [pinName(g,i)] : []));
+            if (targets.length) missing.push('未接続　' + targets.join('、') + ' の左のピンにつないでください。');
+            info.textContent = missing.join(' ');
+        }
         else if (!result.stable) info.textContent = '信号が安定しません。帰還する配線を確認してください。';
+        else if (circuit.feedback && !signalsKnown()) info.textContent = '帰還する配線があり、信号が未確定です。入力を切り替えるか、戻る配線を確認してください。';
         else if (circuit.feedback) info.textContent = '帰還回路は前の状態にも依存するため、入力だけの真理値表は表示しません。';
         else info.textContent = '真理値表は入力が4個以下のときに表示します。';
         area.append(info);
+        if (circuit.feedback) {
+            const loop = document.createElement('p');
+            loop.textContent = '帰還部分　' + circuit.loopGates.map(label).join('、');
+            area.append(loop);
+        }
         if (circuit.complete) {
             const values = document.createElement('p');
             values.textContent = circuit.outputs.map(g => label(g) + '　' + valueText(result.values.get(g.id))).join('　');
@@ -424,6 +581,7 @@ function updateTable() {
     }
     const table = document.createElement('table');
     table.setAttribute('aria-label','現在の回路の真理値表');
+    table.createCaption().textContent = '行を押すと、その入力を回路図に反映します。';
     const header = table.createTHead().insertRow();
     for (const gate of [...circuit.inputs,...circuit.outputs]) {
         const th = document.createElement('th');
@@ -432,9 +590,10 @@ function updateTable() {
         header.append(th);
     }
     const body = table.createTBody();
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
         const tr = body.insertRow();
-        if (row.inputs.every((v,i) => v === circuit.inputs[i].outputValue)) {
+        const current = row.inputs.every((v,i) => v === circuit.inputs[i].outputValue);
+        if (current) {
             tr.setAttribute('aria-current','true');
             for (const [title, values] of [['現在の入力', row.inputs], ['最終出力', row.outputs]]) {
                 const group = document.createElement('span');
@@ -445,6 +604,26 @@ function updateTable() {
             }
         }
         for (const input of row.inputs) tr.insertCell().textContent = input;
+        const pick = document.createElement('button');
+        pick.type = 'button';
+        pick.textContent = row.inputs[0];
+        pick.setAttribute('aria-label','入力を ' + row.inputs.join('、') + ' にする');
+        pick.setAttribute('aria-pressed', String(current));
+        tr.cells[0].replaceChildren(pick);
+        tr.onclick = event => {
+            if (mode !== 'drag') setMode('drag');
+            if (!current) {
+                edit(data => {
+                    data.gates.filter(g => g.type === 'INPUT').forEach((g,i) => g.outputValue = row.inputs[i]);
+                });
+            } else {
+                pause();
+                step = null;
+                displayStep();
+            }
+            if (event.detail === 0) area.querySelectorAll('tbody button')[index].focus({preventScroll:true});
+            else if (window.matchMedia('(max-width: 959px)').matches) board.scrollIntoView({block:'start'});
+        };
         row.outputs.forEach((output,i) => {
             const cell = tr.insertCell();
             cell.className = i ? 'output' : 'output first';
@@ -467,6 +646,25 @@ function updateTable() {
     area.append(table,save);
 }
 
+function signalsKnown() {
+    return ![...result.values.values()].includes(null);
+}
+
+function explain(gate, values) {
+    const out = valueText(values.get(gate.id));
+    const previous = result.steps[Math.max(0,step-1)].values;
+    const sources = circuit.sources.get(gate.id);
+    const inputs = sources.map(id => label(circuit.byId.get(id)) + '（' + valueText(previous.get(id)) + '）');
+    const name = label(gate) + '　';
+    if (gate.type === 'INPUT') return name + '→ ' + out;
+    if (gate.type === 'OUTPUT') return name + inputs[0] + ' → ' + out;
+    if (gate.type === 'NOT') return name + inputs[0] + ' を反転 → ' + out;
+    const reason = gate.type === 'AND'
+        ? (out === 1 ? '両方が1' : '0がある')
+        : (out === 1 ? '1がある' : '両方が0');
+    return name + inputs.join(' と ') + '　' + (out === '–' ? '未確定' : reason) + ' → ' + out;
+}
+
 function displayStep() {
     const active = step !== null;
     byId('simulationDetails').hidden = !active;
@@ -481,15 +679,11 @@ function displayStep() {
         byId('currentStepInfo').textContent = step + ' / ' + last;
         const { values, gates } = result.steps[step];
         const details = byId('simulationSteps');
-        const title = document.createElement('b');
-        title.textContent = step === 0 ? '入力の確認' : step === last ? '出力の確認' : '信号の伝わり方';
-        details.replaceChildren(title);
+        details.replaceChildren();
+        details.scrollTop = 0;
         for (const gate of gates) {
-            const pins = circuit.sources.get(gate.id);
-            const operands = pins.map(id => valueText(result.steps[Math.max(0,step-1)].values.get(id)));
-            const operation = operands.length ? '（' + operands.join('、') + '）' : '';
             const line = document.createElement('div');
-            line.textContent = label(gate) + operation + ' → ' + valueText(values.get(gate.id));
+            line.textContent = explain(gate,values);
             details.append(line);
         }
     }
@@ -497,14 +691,18 @@ function displayStep() {
 }
 
 function render() {
+    const singleNot = circuit.gates.length === 3 && circuit.complete && circuit.gates.some(g => g.type === 'NOT'
+        && circuit.sources.get(circuit.outputs[0].id)[0] === g.id);
     byId('firstStep').hidden = circuit.gates.length > 0;
-    byId('wireStep').hidden = circuit.gates.length === 0;
+    byId('nextStep').hidden = !singleNot;
+    byId('wireStep').hidden = circuit.gates.length === 0 || singleNot;
     byId('gateCount').textContent = circuit.gates.length;
     byId('connectionCount').textContent = circuit.connections.length;
     byId('undo').disabled = undoStack.length === 0;
     byId('redo').disabled = redoStack.length === 0;
     byId('clearAll').disabled = circuit.gates.length === 0;
-    byId('simulate').disabled = !circuit.complete || !result.stable;
+    byId('editWires').disabled = !circuit.gates.some(g => g.type !== 'INPUT') || !circuit.gates.some(g => g.type !== 'OUTPUT');
+    byId('simulate').disabled = !circuit.complete || !result.stable || !signalsKnown();
     updateTable();
     resize();
     displayStep();
@@ -513,7 +711,13 @@ function render() {
 for (const button of document.querySelectorAll('[data-mode], [data-gate]')) {
     button.onclick = () => setMode(button.dataset.mode || button.dataset.gate);
 }
-byId('simulate').onclick = () => { pause(); step = 0; displayStep(); };
+byId('simulate').onclick = () => {
+    pause();
+    if (mode !== 'drag') setMode('drag');
+    step = 0;
+    displayStep();
+    board.parentElement.scrollIntoView({block:'nearest'});
+};
 byId('stepForward').onclick = () => { pause(); step++; displayStep(); };
 byId('stepBackward').onclick = () => { pause(); step--; displayStep(); };
 byId('resetSim').onclick = () => { pause(); step = null; displayStep(); };
@@ -552,6 +756,14 @@ byId('tryNot').onclick = () => {
     byId('templateSelect').value = 'first_not';
     byId('loadTemplate').disabled = false;
     byId('loadTemplate').click();
+};
+byId('tryDoubleNot').onclick = () => {
+    const data = structuredClone(circuitTemplates.double_not);
+    data.gates[0].outputValue = circuit.inputs[0].outputValue;
+    byId('templateSelect').value = 'double_not';
+    byId('loadTemplate').disabled = false;
+    replaceCircuit(new Circuit(data));
+    notice(data.description);
 };
 byId('loadTemplate').onclick = () => {
     const template = circuitTemplates[byId('templateSelect').value];
@@ -603,7 +815,7 @@ byId('toggleEducationPanel').onclick = event => {
 };
 
 document.addEventListener('keydown', event => {
-    if (event.isComposing || byId('helpModal').open || event.target.closest('input,select,textarea')) return;
+    if (event.isComposing || document.querySelector('dialog[open]') || event.target.closest('input,select,textarea')) return;
     const key = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
         const action = {z:event.shiftKey ? 'redo' : 'undo', y:event.ctrlKey ? 'redo' : null, s:'saveCircuit',o:'loadCircuit'}[key];
