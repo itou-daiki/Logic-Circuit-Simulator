@@ -227,7 +227,7 @@ dialog li, dialog p { margin-bottom: .8rem; }
 
 #wireEditor { width: min(94vw, 24rem); padding: 1.1rem; }
 #wireEditor label { display: block; margin: .85rem 0 .25rem; font-size: .9rem; }
-#wireEditor select {
+#wireEditor select, #watchWire {
     appearance: none;
     width: 100%;
     min-height: 44px;
@@ -240,10 +240,22 @@ dialog li, dialog p { margin-bottom: .8rem; }
     background-repeat: no-repeat;
 }
 @media (forced-colors: active) {
-    #wireEditor select { appearance: auto; }
+    #wireEditor select, #watchWire { appearance: auto; }
 }
 #wireStatus { margin: .8rem 0 1rem; color: var(--ink); }
 .wire-actions { display: flex; gap: .45rem; flex-wrap: wrap; }
 .wire-actions button { flex: auto; min-height: 44px; padding-inline: .4rem; }
 #removeWire { color: var(--error); }
 #applyWire { color: white; background: var(--blue); }
+
+#wireWatch { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .4rem; margin-top: .6rem; }
+#wireWatch label { font-size: .8rem; font-weight: 700; }
+#watchWire { padding-inline: .35rem 1.8rem; font-size: .82rem; }
+#wireWatch button { color: var(--deep); font-size: .8rem; padding-inline: .5rem; }
+#keepWire { grid-column: 1 / -1; justify-self: end; }
+#wireReference { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .25rem; font-size: .83rem; }
+#referenceName { font-weight: 700; }
+#wireReference div { grid-column: 1 / -1; color: var(--muted); }
+#signalMatch { display: block; }
+#truthTableContent td.observed { font-weight: 700; background: rgb(255 181 46 / .23); }
+#truthTableContent td.different { text-decoration: underline double; text-underline-offset: .18em; }

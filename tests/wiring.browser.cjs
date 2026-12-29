@@ -189,3 +189,150 @@ test('半加算器の4行を再現し、交差する線と指をずらした削�
     assert.equal(await p.innerText('#connectionCount'),'9');
     assert.match(await p.innerText('#modeIndicator'),/配線を編集/);
 });
+
+for (const width of [1280,390]) {
+    test('同じ最終出力でも1段目で異なる線を同じ入力で比べる ' + width, async t => {
+        const {p,shot} = await setup(t,width);
+        const open = async pattern => {
+            await p.selectOption('#templateSelect','circuit_pattern_' + pattern);
+            await p.click('#loadTemplate');
+        };
+        const rows = p.locator('#truthTableContent tbody tr');
+        const active = () => p.innerText('#truthTableContent tr[aria-current]');
+        await open('b');
+        await rows.nth(2).getByRole('button').press('Enter');
+        assert.equal(await active(),'1\t0\t0');
+        await p.selectOption('#watchWire',{label:'1段目　AND2 → OR・下'});
+        assert.equal(await active(),'1\t0\t0\t0');
+        await p.click('#keepWire');
+        await open('d');
+        assert.deepEqual(await p.locator('#signalSummary b').allTextContents(), ['1, 0','0']);
+        await p.selectOption('#watchWire',{label:'1段目　NOT2 → OR・下'});
+        assert.deepEqual(await rows.allInnerTexts(), [
+            '0\t0\t0\t1\t0','0\t1\t0\t0\t0','1\t0\t0\t1\t0','1\t1\t1\t0\t1'
+        ]);
+        assert.match(await p.innerText('#wireReference'),/AND2 → OR・下/);
+        assert.match(await p.innerText('#wireReference'),/全4行で一致/);
+        assert.match(await p.innerText('#wireReference'),/途中は3行で異なります/);
+        assert.equal(await active(),'1\t0\t0\t1\t0');
+        await p.locator('.workbench').evaluate(el => el.scrollIntoView({block:'start'}));
+        await shot('compareBoard');
+        await p.locator('#dynamicTruthTable').scrollIntoViewIfNeeded();
+        await shot('compareRows');
+        await rows.last().click();
+        assert.equal(await active(),'1\t1\t1\t0\t1');
+        await p.click('#undo');
+        assert.equal(await active(),'1\t0\t0\t1\t0');
+        await p.click('#dropWire');
+        assert.equal(await active(),'1\t0\t1\t0');
+        await p.reload();
+        assert.equal(await active(),'1\t0\t0');
+        assert.equal(await p.isVisible('#wireReference'),false);
+    });
+}
+
+test('ANDからNOTへの信号と表を再計算し、外したときに以前の値を残さない', async t => {
+    const {p,shot} = await setup(t,390);
+    const table = () => p.locator('#truthTableContent tbody tr').allInnerTexts();
+    const active = () => p.innerText('#truthTableContent tr[aria-current]');
+    const choose = () => p.selectOption('#watchWire',{label:'1段目　AND → NOT'});
+    const csv = async () => {
+        const download = p.waitForEvent('download');
+        await p.click('#truthTableContent > button');
+        return (await readFile(await (await download).path(),'utf8')).trim().split('\r\n');
+    };
+    const rewire = async from => {
+        await p.click('#editWires');
+        await p.selectOption('#wireTarget',{label:'AND・下'});
+        if (from) await p.selectOption('#wireSource',{label:from});
+        await p.click(from ? '#applyWire' : '#removeWire');
+    };
+    const checkEmpty = async () => {
+        assert.deepEqual(await table(),[]);
+        assert.match(await p.innerText('#truthTableContent'),/未接続.*AND・下/);
+        for (const id of ['signalSummary','simulationSteps','currentStepInfo','referenceName','outputMatch']) {
+            assert.equal(await p.textContent('#'+id),'');
+        }
+        assert.equal(await p.isVisible('#wireWatch'),false);
+        assert.equal(await p.locator('#truthTableContent > button').count(),0);
+        assert.ok(await p.isDisabled('#simulate'));
+    };
+    await p.selectOption('#templateSelect','circuit_pattern_c');
+    await p.click('#loadTemplate');
+    await choose();
+    const expected = ['0\t0\t0\t1','0\t1\t0\t1','1\t0\t0\t1','1\t1\t1\t0'];
+    assert.deepEqual(await table(),expected);
+    for (const i of [3,2]) {
+        await p.locator('#truthTableContent tbody tr').nth(i).tap();
+        assert.equal(await active(),expected[i]);
+        await p.click('#simulate');
+        await p.click('#stepForward');
+        assert.match(await p.innerText('#simulationSteps'),new RegExp('AND.*→ '+(i-2)));
+        await p.click('#stepForward');
+        assert.match(await p.innerText('#simulationSteps'),new RegExp('NOT.*反転 → '+(3-i)));
+    }
+    await rewire();
+    await checkEmpty();
+    await rewire('入力1');
+    assert.equal(await active(),'1\t0\t1\t0');
+    assert.equal(await p.locator('#watchWire option:checked').innerText(),'1段目　AND → NOT');
+    assert.deepEqual(await table(), ['0\t0\t0\t1','0\t1\t0\t1','1\t0\t1\t0','1\t1\t1\t0']);
+    assert.equal((await csv())[3],'"1","0","1","0"');
+    await p.click('#undo');
+    await checkEmpty();
+    await p.click('#undo');
+    assert.deepEqual(await table(),expected);
+    await p.click('#toggleSignalDisplay');
+    assert.equal(await active(),'1\t0\t1');
+    assert.equal(await p.isVisible('#wireWatch'),false);
+    await p.click('#toggleSignalDisplay');
+    assert.equal(await active(),expected[2]);
+    const lines = await csv();
+    assert.equal(lines[0],'"入力1","入力2","1段目　AND → NOT","出力1"');
+    assert.equal(lines[3],'"1","0","0","1"');
+    await p.locator('#dynamicTruthTable').scrollIntoViewIfNeeded();
+    await shot('reconnected');
+    await p.click('#redo');
+    await checkEmpty();
+    await p.reload();
+    await checkEmpty();
+    await rewire('入力2');
+    await choose();
+    assert.deepEqual(await table(),expected);
+});
+
+test('自作の2通りのNORを比較し、比較待ち・別の出力・比較できない回路を区別する', async t => {
+    const {p,load,shot} = await setup(t,320);
+    const inputs = [gate(8,'INPUT',15,30),gate(2,'INPUT',15,140)];
+    await load({
+        gates:[...inputs,gate(12,'OR',140),gate(3,'NOT',280),gate(4,'OUTPUT',410)],
+        connections:[wire(12,3),wire(8,12),wire(2,12,1),wire(3,4)]
+    });
+    await p.selectOption('#watchWire',{label:'1段目　OR → NOT'});
+    await p.click('#keepWire');
+    assert.doesNotMatch(await p.innerText('#wireReference'),/一致/);
+    await load({
+        gates:[...inputs,gate(3,'AND',280),gate(12,'NOT',140,30),gate(6,'NOT',140,140),gate(4,'OUTPUT',410)],
+        connections:[wire(3,4),wire(12,3),wire(8,12),wire(2,6),wire(6,3,1)]
+    });
+    await p.selectOption('#watchWire',{label:'1段目　NOT1 → AND・上'});
+    assert.deepEqual(await p.locator('#truthTableContent tbody tr').allInnerTexts(),[
+        '0\t0\t0\t1\t1','0\t1\t1\t1\t0','1\t0\t1\t0\t0','1\t1\t1\t0\t0'
+    ]);
+    assert.match(await p.innerText('#wireReference'),/全4行で一致/);
+    assert.ok((await p.locator('#watchWire').boundingBox()).height >= 44);
+    await p.locator('#dynamicTruthTable').scrollIntoViewIfNeeded();
+    await shot('nor');
+    await p.selectOption('#templateSelect','circuit_pattern_c');
+    await p.click('#loadTemplate');
+    await p.selectOption('#watchWire',{label:'1段目　AND → NOT'});
+    assert.match(await p.innerText('#wireReference'),/最終出力は4行中2行で異なります/);
+    const downloaded = p.waitForEvent('download');
+    await p.click('#truthTableContent > button');
+    const csv = await readFile(await (await downloaded).path(),'utf8');
+    assert.match(csv, /"比較元 1段目　OR → NOT","1段目　AND → NOT","出力1"/);
+    await p.selectOption('#templateSelect','first_not');
+    await p.click('#loadTemplate');
+    assert.equal(await p.isVisible('#wireReference'),false);
+    assert.deepEqual(await p.locator('#truthTableContent tbody tr').allInnerTexts(), ['0\t1','1\t0']);
+});

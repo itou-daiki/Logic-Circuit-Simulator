@@ -118,6 +118,16 @@
                     <h2>回路の真理値表</h2>
                     <div id="inputControls"></div>
                     <p id="signalSummary" role="status" hidden></p>
+                    <div id="wireWatch" hidden>
+                        <div id="wireReference" hidden>
+                            <span id="referenceName"></span>
+                            <button id="dropWire">解除</button>
+                            <div role="status"><span id="outputMatch"></span><span id="signalMatch"></span></div>
+                        </div>
+                        <label for="watchWire">途中の信号</label>
+                        <select id="watchWire"></select>
+                        <button id="keepWire" hidden>この線を比較に残す</button>
+                    </div>
                     <div id="truthTableContent"></div>
                 </section>
             </aside>
@@ -276,6 +286,7 @@
             <li>右の出力ピン、次に別の部品の左の入力ピンを押します。出力は複数の部品へつなげます。</li>
             <li>ピンが近いときは「配線を編集」で接続元と接続先を選べます。つながっているピンを選ぶと、その配線だけを付け替えたり外したりできます。</li>
             <li>「移動」で部品をドラッグできます。入力部品を押すと0と1が切り替わります。真理値表の行を押すと、その入力の組み合わせを回路図で確かめられます。</li>
+            <li>「途中の信号」で選んだ線は、回路図と真理値表で確認できます。「この線を比較に残す」と、入出力の数が同じ別の回路でも、入力番号をそろえて比べられます。比較は再読み込みで終わります。</li>
             <li>「シミュレート開始」で信号が伝わる順番を確認します。回路図では太い線が1、細い線が0、破線と「–」は未確定です。真理値表には最後まで信号が伝わったときの出力が表示されます。</li>
             <li>「全体表示」で回路全体が入る倍率にします。拡大中に盤面の空いている場所をドラッグすると表示位置を動かせます。</li>
             <li>「削除」で部品か線を選びます。部品を消すと、その部品の配線も消えます。</li>

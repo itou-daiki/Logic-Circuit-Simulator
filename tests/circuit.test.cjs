@@ -176,3 +176,16 @@ test('5入力のときはシミュレーションを保ち、表の先頭16行�
     assert.deepEqual(c.truthTable(),[]);
     assert.equal(c.evaluate([0,0,0,0,1]).values.get(6),1);
 });
+
+test('選んだ配線の信号を入力順に求め、最終出力とは別に照合できる', () => {
+    const c = new Circuit(templates.circuit_pattern_c);
+    const normal = c.truthTable();
+    const rows = c.truthTable(3);
+    assert.deepEqual(rows.map(row => row.signal), [0, 0, 0, 1]);
+    assert.deepEqual(rows.map(row => row.outputs[0]), [1, 1, 1, 0]);
+    assert.deepEqual(c.truthTable(), normal);
+    assert.equal('signal' in normal[0], false);
+    const disconnected = new Circuit({...templates.circuit_pattern_c,
+        connections:c.connections.filter(w => w.fromGateId !== 2)});
+    assert.deepEqual(disconnected.truthTable(3), []);
+});
