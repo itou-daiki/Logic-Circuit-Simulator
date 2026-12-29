@@ -7,6 +7,7 @@ const ctx = canvas.getContext('2d');
 const empty = () => ({ gates: [], connections: [] });
 const storageKey = 'logic-circuit.v1';
 const undoStack = [];
+const redoStack = [];
 const gateWidth = 80;
 const gateHeight = 60;
 const colors = { AND: '#0f5fa8', OR: '#5143a8', NOT: '#98540b', INPUT: '#096c72', OUTPUT: '#16683b' };
@@ -71,9 +72,14 @@ function pause() {
     timer = null;
 }
 
+function historyEntry() {
+    return circuit.feedback ? new Circuit(circuit.snapshot(result)) : circuit;
+}
+
 function commit(next, { remember = true, retainSignals = false } = {}) {
     if (remember) {
-        undoStack.push(circuit.feedback ? new Circuit(circuit.snapshot(result)) : circuit);
+        redoStack.length = 0;
+        undoStack.push(historyEntry());
         if (undoStack.length > 50) undoStack.shift();
     }
     pause();
@@ -397,6 +403,9 @@ function updateTable() {
     const area = byId('truthTableContent');
     area.replaceChildren();
     const rows = circuit.truthTable();
+    const summary = byId('signalSummary');
+    summary.hidden = !rows.length;
+    summary.replaceChildren();
     if (!rows.length) {
         const info = document.createElement('p');
         info.className = 'empty-state';
@@ -425,7 +434,16 @@ function updateTable() {
     const body = table.createTBody();
     for (const row of rows) {
         const tr = body.insertRow();
-        if (row.inputs.every((v,i) => v === circuit.inputs[i].outputValue)) tr.setAttribute('aria-current','true');
+        if (row.inputs.every((v,i) => v === circuit.inputs[i].outputValue)) {
+            tr.setAttribute('aria-current','true');
+            for (const [title, values] of [['現在の入力', row.inputs], ['最終出力', row.outputs]]) {
+                const group = document.createElement('span');
+                const bits = document.createElement('b');
+                bits.textContent = values.map(valueText).join(', ');
+                group.append(title, bits);
+                summary.append(group);
+            }
+        }
         for (const input of row.inputs) tr.insertCell().textContent = input;
         row.outputs.forEach((output,i) => {
             const cell = tr.insertCell();
@@ -437,7 +455,7 @@ function updateTable() {
     save.type = 'button';
     save.textContent = '真理値表をCSVで保存';
     save.onclick = () => {
-        const header = [...circuit.inputs.map(g=>'入力 '+label(g)),...circuit.outputs.map(g=>'出力 '+label(g))];
+        const header = [...circuit.inputs, ...circuit.outputs].map(label);
         const cells = [header,...rows.map(r=>[...r.inputs,...r.outputs].map(valueText))];
         const csv = cells.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
         const link = document.createElement('a');
@@ -484,6 +502,7 @@ function render() {
     byId('gateCount').textContent = circuit.gates.length;
     byId('connectionCount').textContent = circuit.connections.length;
     byId('undo').disabled = undoStack.length === 0;
+    byId('redo').disabled = redoStack.length === 0;
     byId('clearAll').disabled = circuit.gates.length === 0;
     byId('simulate').disabled = !circuit.complete || !result.stable;
     updateTable();
@@ -520,11 +539,14 @@ function replaceCircuit(next) {
 byId('clearAll').onclick = () => {
     if (confirm('部品と配線をすべて削除しますか？')) replaceCircuit(new Circuit(empty()));
 };
-byId('undo').onclick = () => {
-    if (!undoStack.length) return;
+function restoreHistory(source, destination) {
+    if (!source.length) return;
+    destination.push(historyEntry());
     setMode('drag');
-    commit(undoStack.pop(), {remember:false});
-};
+    commit(source.pop(), {remember:false});
+}
+byId('undo').onclick = () => restoreHistory(undoStack, redoStack);
+byId('redo').onclick = () => restoreHistory(redoStack, undoStack);
 byId('templateSelect').onchange = event => { byId('loadTemplate').disabled = !event.target.value; };
 byId('tryNot').onclick = () => {
     byId('templateSelect').value = 'first_not';
@@ -584,7 +606,7 @@ document.addEventListener('keydown', event => {
     if (event.isComposing || byId('helpModal').open || event.target.closest('input,select,textarea')) return;
     const key = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
-        const action = {z:'undo',s:'saveCircuit',o:'loadCircuit'}[key];
+        const action = {z:event.shiftKey ? 'redo' : 'undo', y:event.ctrlKey ? 'redo' : null, s:'saveCircuit',o:'loadCircuit'}[key];
         if (action) {
             event.preventDefault();
             byId(action).click();

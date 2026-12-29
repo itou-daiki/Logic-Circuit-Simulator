@@ -67,7 +67,8 @@
                 <button id="dragMode" data-mode="drag">移動</button>
                 <button id="connectMode" data-mode="connect">接続</button>
                 <button id="deleteMode" data-mode="delete">削除</button>
-                <button id="undo" disabled>元に戻す</button>
+                <button id="undo" aria-keyshortcuts="Control+z Meta+z" disabled>元に戻す</button>
+                <button id="redo" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" disabled>やり直す</button>
                 <button id="clearAll">全クリア</button>
             </div>
         </div>
@@ -96,6 +97,7 @@
                 <section id="dynamicTruthTable">
                     <h2>回路の真理値表</h2>
                     <div id="inputControls"></div>
+                    <p id="signalSummary" role="status" hidden></p>
                     <div id="truthTableContent"></div>
                 </section>
                 <section class="sim">
@@ -259,7 +261,8 @@
             <li>「全体表示」で回路全体が入る倍率にします。拡大中に盤面の空いている場所をドラッグすると表示位置を動かせます。</li>
             <li>「削除」で部品か線を選びます。部品を消すと、その部品の配線も消えます。</li>
         </ol>
-        <p>移動は D、接続は C、削除は Delete、操作の取り消しは Ctrl または ⌘ と Z、移動に戻るには Esc を押します。</p>
+        <p>移動は D、接続は C、削除は Delete、移動に戻るには Esc を押します。</p>
+        <p>Ctrl または ⌘ と Z で元に戻します。Shift も一緒に押すとやり直せます。新しく編集すると、やり直しの履歴は消えます。</p>
         <p>共有端末では、必要な回路をファイルに保存してから「全クリア」で盤面を空にしてください。</p>
     </dialog>
     <script src="circuit.js"></script>

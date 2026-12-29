@@ -125,7 +125,28 @@ aside h2 { margin-bottom: .75rem; }
 .empty-state, #simulationSteps, dialog p { color: var(--muted); font-size: .875rem; line-height: 1.8; }
 .empty-state { padding-block: .8rem; border-block: 1px solid var(--rule); }
 #inputControls { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .65rem; }
-#inputControls button { font-size: .8rem; padding-inline: .6rem; }
+#inputControls button { font-size: .95rem; padding-inline: .6rem; }
+#signalSummary {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    align-items: center;
+    background: var(--tint);
+    padding: .55rem;
+    text-align: center;
+    font-size: .85rem;
+    font-weight: 700;
+}
+#signalSummary::before { content: "→"; grid-column: 2; grid-row: 1; font-size: 1.4rem; }
+#signalSummary span:first-child { grid-column: 1; grid-row: 1; }
+#signalSummary span:last-child { color: var(--deep); }
+#signalSummary b { display: block; font: 700 1.4rem/1.4 ui-monospace, monospace; }
+#truthTableContent td { font-size: 1rem; }
+#truthTableContent button { margin-top: .65rem; }
+tr[aria-current=true] td:first-child { position: relative; }
+tr[aria-current=true] td:first-child::before {
+    content: ""; position: absolute; left: 3px; top: calc(50% - 5px);
+    border: 5px solid transparent; border-left: 7px solid var(--deep);
+}
 table { border-collapse: collapse; text-align: center; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { border-bottom: 1px solid var(--rule); padding: .4rem; font-size: .875rem; white-space: nowrap; }
 th { background: var(--tint); border-top: 2px solid var(--blue); }
@@ -168,7 +189,7 @@ dialog li, dialog p { margin-bottom: .8rem; }
     #storageNotice { margin-left: auto; }
     #quickStartGuide { font-size: .8rem; }
     .parts, .modes { width: 100%; display: grid; gap: .3rem; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .modes { grid-template-columns: repeat(3,1fr) 1.55fr 1.55fr; }
+    .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .parts button, .modes button { padding-inline: .1rem; min-width: 0; }
     .parts span { display: none; }
     .workbench { padding-top: .6rem; gap: 1rem; }

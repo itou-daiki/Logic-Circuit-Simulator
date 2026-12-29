@@ -20,7 +20,7 @@ test('NOT回路の真理値表を保存', async t => {
     const csv=await download('#truthTableContent button');
     const rows=csv.trim().split(/\r?\n/);
     assert.equal(rows.length,3);
-    assert.match(rows[0],/入力.*出力/);
+    assert.equal(rows[0],'"入力1","出力1"');
     assert.equal(rows[1],'"0","1"');
     assert.equal(rows[2],'"1","0"');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);

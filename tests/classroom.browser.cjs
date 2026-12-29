@@ -106,11 +106,21 @@ async function run() {
             assert.equal(await page.locator('#tryNot').isVisible(), false);
             await point(53,127);
             assert.equal(await current(), '1\t0');
+            await page.keyboard.press('Control+z');
+            assert.equal(await current(), '0\t1');
+            await page.keyboard.press('Control+Shift+z');
+            await count('gate',3);
+            assert.equal(await current(), '1\t0');
+            await click('undo');
+            await click('redo');
+            assert.equal(await current(), '1\t0');
+            assert.equal(await page.locator('#redo').isDisabled(), true);
             await shot('not');
             await click('clearAll');
             await select.selectOption('half_adder');
             await click('loadTemplate');
             assert.deepEqual(await rows(), ['0000','0110','1010','1101']);
+            assert.deepEqual(await page.locator('#signalSummary b').allTextContents(), ['0, 0', '0, 0']);
             if (width === 390) {
                 await shot('fit');
                 assert.equal(await page.locator('.canvas-container').evaluate(e => e.scrollWidth - e.clientWidth),0);
