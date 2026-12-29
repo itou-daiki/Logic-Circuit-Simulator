@@ -259,3 +259,64 @@ dialog li, dialog p { margin-bottom: .8rem; }
 #signalMatch { display: block; }
 #truthTableContent td.observed { font-weight: 700; background: rgb(255 181 46 / .23); }
 #truthTableContent td.different { text-decoration: underline double; text-underline-offset: .18em; }
+
+#wireEditor select[size] { background-image: none; padding: .15rem; }
+#wireEditor select[size] option { padding: .2rem .45rem; }
+
+.table-heading { display: flex; align-items: center; justify-content: space-between; gap: .3rem; margin-bottom: .6rem; }
+.table-heading h2 { margin: 0; font-size: 1.08rem; }
+#predict, #prediction button { font-size: .8rem; padding-inline: .5rem; color: var(--deep); }
+#prediction { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: .3rem; margin-top: .5rem; }
+#predictionResult { font-size: .84rem; font-weight: bold; }
+#traceDifference { grid-column: 1 / -1; }
+#truthTableContent tbody button.guess { border: 1px solid var(--deep); color: var(--deep); min-width: 44px; min-height: 44px; }
+#truthTableContent td small { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#truthTableContent td.mismatch { background: var(--tint); box-shadow: inset 0 -3px var(--error); }
+#truthTableContent td.mismatch small { color: var(--error); font-weight: bold; }
+#printCanvas, #printWire { display: none; }
+@page { margin: 13mm; }
+@media print {
+    :root {
+        color-scheme: light;
+        --ink: #121820; --deep: #124e81; --muted: #354457; --surface: white;
+        --hover: #ebf3ff; --tint: #f4f7fa; --rule: #a4b2c0; --error: #9d172c;
+    }
+    .file-bar, .toolbar, #quickStartGuide, .header a, .header p, #modeIndicator, .zoom,
+    .canvas-container, .counts, .guide, .sim-heading, #inputControls, #wireWatch label,
+    #watchWire, #truthTableContent caption, dialog, button, .header button { display: none !important; }
+    body { padding: 0; font-size: 10pt; }
+    .header { min-height: 0; padding: 0 0 2mm; }
+    .header h1 { font-size: 16pt; }
+    .workbench { display: block; padding-top: 0; }
+    .board-heading { min-height: 8mm; }
+    h2 { font-size: 12pt; }
+    #printCanvas { display: block; max-width: 100%; max-height: 97mm; margin: auto; }
+    #printWire:not(:empty) { display: block; font-weight: bold; margin-top: 2mm; }
+    .sim { margin: 0; padding: 0; border: 0; }
+    #simulationDetails { display: flex; gap: 4mm; break-inside: avoid; }
+    .step-buttons { display: block; flex: none; }
+    #currentStepInfo::before { content: '回路図の段階　'; }
+    #simulationSteps, #truthTableContent { overflow: visible; max-height: none; font-size: 10pt; }
+    aside { border: 0; margin: 3mm 0 0; padding: 0; }
+    aside h2 { margin: 0; }
+    #signalSummary { display: flex; justify-content: center; gap: 5mm; padding: 1mm; }
+    #signalSummary::before { display: none; }
+    #signalSummary b { display: inline; font-size: 11pt; margin-left: 2mm; }
+    #wireWatch, #wireReference { display: block; margin: 1mm 0; }
+    #wireReference div, #signalMatch { display: inline; margin-left: 2mm; }
+    #truthTableContent tbody button { display: inline !important; min-height: 0; color: inherit; }
+    #truthTableContent tbody button:focus-visible,
+    #truthTableContent tbody tr:not([aria-current]):focus-within { outline: none; }
+    #truthTableContent tbody button.guess { min-height: 0; border: none; }
+    #prediction:has(+ #wireWatch + #truthTableContent .guess) { display: none; }
+    #truthTableContent table:has(.guess) caption { display: table-caption !important; }
+    #truthTableContent td.mismatch { outline: 1pt dashed; outline-offset: -2pt; }
+    #truthTableContent :is(td,th) { font-size: 10pt; padding: 1mm; }
+    tr { break-inside: avoid; }
+    tr[aria-current=true] { outline: 1pt solid var(--deep); outline-offset: -1pt; }
+}
+
+@media screen {
+    #truthTableContent table:has(th:nth-child(6)) :is(th,td) { padding-inline: .1rem; }
+    #truthTableContent table:has(th:nth-child(6)) th { font-size: .77rem; }
+}

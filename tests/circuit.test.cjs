@@ -189,3 +189,38 @@ test('選んだ配線の信号を入力順に求め、最終出力とは別に�
         connections:c.connections.filter(w => w.fromGateId !== 2)});
     assert.deepEqual(disconnected.truthTable(3), []);
 });
+
+test('未接続でも予想用の入力順は変えず、出力は計算しない', () => {
+    const data = binary('AND');
+    const open = new Circuit({...data,connections:data.connections.slice(0,2)});
+    assert.deepEqual(open.inputPatterns(),[[0,0],[0,1],[1,0],[1,1]]);
+    assert.deepEqual(open.truthTable(),[]);
+    assert.deepEqual(new Circuit(data).truthTable().map(row => row.inputs),open.inputPatterns());
+    assert.deepEqual(new Circuit(templates.sr_latch).inputPatterns(),[]);
+});
+
+test('半加算器の二つの組み方を、整数の和から独立に全行検算する', () => {
+    // 片方だけ1の二条件をORで結ぶ。桁上がりは独立したANDで作る。
+    const alternative = {
+        gates:['INPUT','INPUT','NOT','NOT','AND','AND','OR','AND','OUTPUT','OUTPUT']
+            .map((type,i) => gate(i+1,type)),
+        connections:[connect(1,3),connect(2,4),connect(1,5),connect(4,5,1),connect(3,6),
+            connect(2,6,1),connect(5,7),connect(6,7,1),connect(1,8),connect(2,8,1),connect(7,9),connect(8,10)]
+    };
+    for (const data of [templates.half_adder,alternative]) {
+        const c = new Circuit(data);
+        const rows = c.truthTable();
+        assert.equal(rows.length,4);
+        for (let i=0;i<4;i++) {
+            const a = Math.floor(i/2), b = i%2;
+            const outputs = [(a+b)%2,Math.floor((a+b)/2)];
+            assert.deepEqual(rows[i],{inputs:[a,b],outputs});
+            const {values} = c.evaluate([a,b]);
+            assert.deepEqual(c.outputs.map(g => values.get(g.id)),outputs);
+            if (data === alternative) {
+                assert.equal(values.get(5),Number(a>b));
+                assert.equal(values.get(6),Number(a<b));
+            }
+        }
+    }
+});

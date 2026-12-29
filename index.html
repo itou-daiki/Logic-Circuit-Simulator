@@ -53,7 +53,7 @@
             <div>
                 <p id="firstStep"><button id="tryNot">NOT回路を試す</button> 左の入力を押して、右の出力がどう変わるか確かめます。</p>
                 <p id="nextStep" hidden><button id="tryDoubleNot">NOTを2個つなぐ</button> もう一度反転すると、出力はどうなるでしょうか？</p>
-                <p id="wireStep" hidden>自分でつなぐときは、部品を選んで盤面に置き、右のピンから次の部品の左のピンへつなぎます。</p>
+                <p id="wireStep" hidden>「接続」で右のピンから次の部品の左のピンへつなぎます。ピンが近いときは「配線を編集」で選べます。</p>
             </div>
             <button id="closeQuickStart" aria-label="クイックスタートを閉じる">×</button>
         </section>
@@ -86,9 +86,11 @@
                     </div>
                 </div>
                 <p id="modeIndicator" role="status"></p>
-                <div class="canvas-container" tabindex="0" aria-label="回路図の表示範囲">
+                <div class="canvas-container" tabindex="0" role="group" aria-label="回路図。左右キーで部品を選択、Shiftと矢印で移動">
                     <canvas id="canvas" width="800" height="400" aria-label="論理回路の編集盤面"></canvas>
                 </div>
+                <canvas id="printCanvas" aria-hidden="true"></canvas>
+                <p id="printWire"></p>
                 <div class="counts">
                     <span>部品 <b id="gateCount">0</b> 個</span>
                     <span>配線 <b id="connectionCount">0</b> 本</span>
@@ -115,9 +117,17 @@
             </section>
             <aside>
                 <section id="dynamicTruthTable">
-                    <h2>回路の真理値表</h2>
+                    <div class="table-heading">
+                        <h2>回路の真理値表</h2>
+                        <button id="predict" hidden>出力を予想</button>
+                    </div>
                     <div id="inputControls"></div>
                     <p id="signalSummary" role="status" hidden></p>
+                    <div id="prediction" hidden>
+                        <span id="predictionResult" role="status"></span>
+                        <button id="endPrediction">予想を消す</button>
+                        <button id="traceDifference" hidden></button>
+                    </div>
                     <div id="wireWatch" hidden>
                         <div id="wireReference" hidden>
                             <span id="referenceName"></span>
@@ -283,15 +293,17 @@
         </div>
         <ol>
             <li>「入力」「AND回路」「出力」などを選び、盤面の空いている場所を押します。同じ部品を続けて置けます。</li>
-            <li>右の出力ピン、次に別の部品の左の入力ピンを押します。出力は複数の部品へつなげます。</li>
+            <li>「接続」を選び、右の出力ピン、次に別の部品の左の入力ピンを押します。出力は複数の部品へつなげます。</li>
             <li>ピンが近いときは「配線を編集」で接続元と接続先を選べます。つながっているピンを選ぶと、その配線だけを付け替えたり外したりできます。</li>
             <li>「移動」で部品をドラッグできます。入力部品を押すと0と1が切り替わります。真理値表の行を押すと、その入力の組み合わせを回路図で確かめられます。</li>
+            <li>「出力を予想」は配線の途中から使えます。予想と違った行は入力から順に追えます。予想はCSVと印刷に残せます。入出力の変更や再読み込みで終了します。</li>
             <li>「途中の信号」で選んだ線は、回路図と真理値表で確認できます。「この線を比較に残す」と、入出力の数が同じ別の回路でも、入力番号をそろえて比べられます。比較は再読み込みで終わります。</li>
             <li>「シミュレート開始」で信号が伝わる順番を確認します。回路図では太い線が1、細い線が0、破線と「–」は未確定です。真理値表には最後まで信号が伝わったときの出力が表示されます。</li>
             <li>「全体表示」で回路全体が入る倍率にします。拡大中に盤面の空いている場所をドラッグすると表示位置を動かせます。</li>
             <li>「削除」で部品か線を選びます。部品を消すと、その部品の配線も消えます。</li>
         </ol>
-        <p>移動は D、接続は C、削除は Delete、移動に戻るには Esc を押します。</p>
+        <p>部品ボタンでEnterを押すと空き位置に置けます。Tabで回路図へ移り、左右キーで部品を選び、Shift＋矢印で移動、Deleteで削除します。「配線を編集」では矢印とTabでピンを選べます。</p>
+        <p>移動は D、接続は C、移動に戻るには Esc を押します。</p>
         <p>Ctrl または ⌘ と Z で元に戻します。Shift も一緒に押すとやり直せます。新しく編集すると、やり直しの履歴は消えます。</p>
         <p>共有端末では、必要な回路をファイルに保存してから「全クリア」で盤面を空にしてください。</p>
     </dialog>

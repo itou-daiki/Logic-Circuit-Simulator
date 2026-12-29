@@ -115,10 +115,15 @@ class Circuit {
         return { values, steps, stable: true };
     }
 
+    inputPatterns() {
+        if (!this.inputs.length || !this.outputs.length || this.feedback || this.inputs.length > 4) return [];
+        return Array.from({ length: 2 ** this.inputs.length }, (_, row) =>
+            this.inputs.map((_, index) => (row >> (this.inputs.length - 1 - index)) & 1));
+    }
+
     truthTable(signalSource) {
-        if (!this.complete || this.feedback || this.inputs.length > 4) return [];
-        return Array.from({ length: 2 ** this.inputs.length }, (_, row) => {
-            const inputs = this.inputs.map((_, index) => (row >> (this.inputs.length - 1 - index)) & 1);
+        if (!this.complete) return [];
+        return this.inputPatterns().map(inputs => {
             const { values } = this.evaluate(inputs);
             const entry = { inputs, outputs: this.outputs.map(gate => values.get(gate.id)) };
             if (values.has(signalSource)) entry.signal = values.get(signalSource);
