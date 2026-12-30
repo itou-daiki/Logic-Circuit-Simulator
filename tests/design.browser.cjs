@@ -357,3 +357,95 @@ test('ガイドの強調は出力1の行と一致し、NOTの文字は三角の�
     }));
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
 });
+
+for (const width of [1280,390,320]) {
+    test('共通ヘッダーから明暗を切り替えても回路と表を保ち、印刷に操作を出さない '+width,async t=>{
+        const p = await start(t,width);
+        await p.emulateMedia({colorScheme:'light'});
+        await p.reload();
+        const toggle = p.getByRole('button',{name:'ダークモード'});
+        assert.equal(await toggle.count(),1);
+        assert.equal(await p.locator('[data-dit-logo]').count(),1);
+        assert.equal(await p.getAttribute('header [data-dit-logo] img','alt'),'Dit-Lab.');
+        for (const tag of ['header','footer']) {
+            const credit = p.locator(tag+' a[data-dit-credit="'+tag+'"]');
+            assert.equal(await credit.innerText(),'Created by Dit-Lab,(Daiki ITO)');
+            assert.equal(await credit.getAttribute('href'),'https://dit-lab.jp/profile/');
+        }
+        const logo = await p.locator('[data-dit-logo]').boundingBox();
+        const title = await p.locator('h1').boundingBox();
+        const credit = await p.locator('header [data-dit-credit]').boundingBox();
+        const button = await toggle.boundingBox();
+        assert.ok(logo.x+logo.width<=title.x && title.y+title.height<=credit.y+1);
+        assert.ok(credit.x+credit.width<=button.x && button.x+button.width<=width);
+        assert.equal(button.width,44);
+        assert.equal(button.height,44);
+        assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+        await openExample(p,'half_adder');
+        await p.locator('#truthTableContent tbody tr').last().click();
+        await p.locator('#truthTableContent th button').last().click();
+        await p.evaluate(()=>{ window.lightBoard=document.querySelector('#canvas').toDataURL(); });
+        if (width===1280) await toggle.press('Space');
+        else await toggle.tap();
+        assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+        assert.equal(await p.evaluate(()=>localStorage.getItem('dit-lab-theme')),'dark');
+        assert.ok(await p.evaluate(()=>document.querySelector('#canvas').toDataURL()!==window.lightBoard));
+        assert.equal(await p.innerText('tr[aria-current]'),'1\t1\t0\t1');
+        assert.equal(await p.locator('#truthTableContent .traced').count(),5);
+        await p.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
+        await p.emulateMedia({media:'print'});
+        assert.equal(await p.locator('header a:visible, header button:visible, footer:visible').count(),0);
+        assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'light');
+        assert.match(await p.innerText('#printWire'),/出力2/);
+        await p.emulateMedia({media:'screen'});
+        await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+        await p.reload();
+        assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+        assert.equal(await p.innerText('tr[aria-current]'),'1\t1\t0\t1');
+        await toggle.press('Enter');
+        await p.emulateMedia({colorScheme:'dark'});
+        await p.reload();
+        assert.equal(await p.getAttribute('html','data-theme'),'light');
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+    });
+}
+
+test('保存を拒否した端末でもOSの明暗に従い、表示を選び直して編集できる',async t=>{
+    const p = await start(t,320);
+    await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError');}}));
+    await p.emulateMedia({colorScheme:'dark'});
+    await p.reload();
+    assert.equal(await p.getAttribute('html','data-theme'),'dark');
+    await p.emulateMedia({colorScheme:'light'});
+    await p.waitForSelector('html[data-theme=light]');
+    await p.tap('[data-dit-theme-toggle]');
+    await p.tap('#tryNot');
+    assert.equal(await p.getAttribute('html','data-theme'),'dark');
+    assert.equal(await p.innerText('tr[aria-current]'),'0\t1');
+    assert.ok(await p.isVisible('#storageNotice.warning'));
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+    await p.reload();
+    assert.equal(await p.getAttribute('html','data-theme'),'light');
+});
+
+test('使い方の末尾でも閉じられ、配線上の同じ位置から再開できる',async t=>{
+    const p = await timedExample(t,390,'double_not');
+    await p.tap('#simulate');
+    await p.clock.runFor(600);
+    const position = ()=>p.locator('#signalFlow g[transform]').first().getAttribute('transform');
+    const before = await position();
+    assert.ok(before);
+    await p.tap('#showHelp');
+    await p.clock.runFor(3000);
+    assert.ok(await p.isEnabled('#autoStep'));
+    await p.locator('#helpModal').evaluate(e=>e.scrollTop=e.scrollHeight);
+    const close = await p.locator('#closeHelp').boundingBox();
+    assert.ok(close.y>=0 && close.y+close.height<=844);
+    await p.tap('#closeHelp');
+    assert.equal(await position(),before);
+    await p.tap('#autoStep');
+    await p.clock.runFor(1100);
+    assert.match(await p.innerText('#currentStepInfo'),/1 \/ 3/);
+    await p.keyboard.press('Escape');
+    assert.ok(await p.isVisible('#simulate'));
+});

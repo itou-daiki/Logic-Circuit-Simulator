@@ -184,6 +184,12 @@ function pause(holdPosition = false) {
     if (!holdPosition) progress = null;
 }
 
+function pausePlayback() {
+    if (frame === null) return;
+    pause(true);
+    displayStep();
+}
+
 function play() {
     progress ??= 0;
     lastFrame = performance.now();
@@ -206,7 +212,7 @@ function advanceFlow(now) {
 }
 
 document.addEventListener('visibilitychange', () => {
-    if (document.hidden && frame !== null) { pause(true); displayStep(); }
+    if (document.hidden) pausePlayback();
 });
 reducedMotion.addEventListener('change', draw);
 
@@ -476,7 +482,8 @@ function drawGate(ctx,gate,color,value) {
     const ink = color(key);
     ctx.save();
     ctx.translate(x,y);
-    ctx.strokeStyle = ink;
+    const edge = {INPUT:'signal', OUTPUT:'or'};
+    ctx.strokeStyle = terminal ? color(edge[gate.type]) : ink;
     ctx.lineWidth = 2.5;
     ctx.lineJoin = 'round';
     ctx.fillStyle = terminal ? ink : color(key+'-fill');
@@ -531,7 +538,7 @@ function drawPin(ctx,pin,values,color,printing,waiting) {
     disk(ctx,x,y,8,color('surface'));
     if (source === null) {
         disk(ctx,x,y,6.5,color('error'));
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = color('surface');
         ctx.fillRect(x-4,y-1,8,2);
         ctx.fillRect(x-1,y-4,2,8);
     } else {
@@ -1467,7 +1474,7 @@ byId('stepForward').onclick = () => { pause(); step++; displayStep(); };
 byId('stepBackward').onclick = () => { pause(); step--; displayStep(); };
 byId('resetSim').onclick = returnToEditor;
 byId('autoStep').onclick = play;
-byId('pauseAuto').onclick = () => { pause(true); displayStep(); };
+byId('pauseAuto').onclick = pausePlayback;
 byId('toggleSignalDisplay').onclick = event => {
     showSignals = !showSignals;
     event.currentTarget.textContent = showSignals ? '信号値を隠す' : '信号値を表示';
@@ -1562,14 +1569,17 @@ byId('closeQuickStart').onclick = () => {
     draw();
     try { localStorage.setItem('hideQuickStart','true'); } catch { /* セッション内のみ */ }
 };
-byId('showHelp').onclick = () => byId('helpModal').showModal();
+byId('showHelp').onclick = () => {
+    pausePlayback();
+    byId('helpModal').showModal();
+};
 byId('closeHelp').onclick = () => byId('helpModal').close();
 byId('toggleEducationPanel').onclick = event => {
     const panel = byId('educationContent');
     panel.hidden = !panel.hidden;
     event.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
     if (!panel.hidden) {
-        if (frame !== null) { pause(true); displayStep(); }
+        pausePlayback();
         panel.parentElement.scrollIntoView({block:'start'});
     }
 };
@@ -1606,5 +1616,5 @@ try {
 }
 setMode('drag');
 new ResizeObserver(resize).observe(board);
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+window.addEventListener('dit-theme-change',draw);
 render();

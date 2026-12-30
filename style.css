@@ -1,5 +1,5 @@
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --ink: var(--dit-ink);
     --blue: var(--dit-blue);
     --deep: var(--dit-deep);
@@ -19,13 +19,13 @@
     --or-fill: #e3f7f4;
     --inverter: #603d9a;
     --inverter-fill: #f3edff;
-    --available: #00ac83;
+    --available: #00805e;
     --trace: #ffca5d;
     --trace-bg: #fff3d1;
     --guide-one: #95e2cd;
 }
-@media screen and (prefers-color-scheme: dark) {
-    :root {
+@media screen {
+    :root[data-theme="dark"] {
         --dit-ink: #edf4ff;
         --dit-muted: #bfd1e8;
         --dit-blue: #8dc5ff;
@@ -39,6 +39,7 @@
         --error: #ffabb9;
         --grid: #405673;
         --wire: #b5cadd;
+        --available: #59e3b5;
         --gate: #b4dbff;
         --gate-fill: #163d69;
         --or: #86ebda;
@@ -49,7 +50,6 @@
         --trace-bg: #573c11;
         --guide-one: #126958;
     }
-    .dit-link img { filter: brightness(2.3) saturate(.55); }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -113,13 +113,14 @@ h3 { font-size: 1rem; }
     gap: 1rem;
     border-bottom: 2px solid var(--dit-ink);
 }
-.header > div { margin-right: auto; display: grid; grid-template-columns: auto 1fr; column-gap: .75rem; color: var(--dit-blue); }
-.mark { grid-row: span 2; align-self: center; width: 48px; }
-.header h1 { font-size: 2rem; line-height: 1.3; font-weight: 700; letter-spacing: -.025em; }
-.header p { color: var(--muted); font-size: .875rem; letter-spacing: .045em; }
-.header button { color: var(--deep); border-color: transparent; white-space: nowrap; }
-.dit-link { display: grid; place-items: center; width: 48px; height: 48px; flex: none; overflow: hidden; }
-.dit-link img { width: 86px; max-width: none; height: 86px; margin: -19px; }
+.header > div { margin-right: auto; display: grid; min-width: 0; gap: 2px; }
+.header h1 { font-size: 2rem; color: var(--dit-blue); line-height: 1.3; font-weight: 700; letter-spacing: -.025em; }
+#showHelp { color: var(--deep); border-color: transparent; white-space: nowrap; }
+footer { padding: 12px 0; text-align: center; }
+@media screen and (display-mode: fullscreen) {
+    .header, footer { display: none; }
+}
+:root:fullscreen :is(.header,footer) { display: none; }
 .file-bar, .toolbar { justify-content: space-between; padding-block: .75rem; }
 .template-picker { min-width: 0; }
 .template-picker label { font-size: .875rem; font-weight: 700; white-space: nowrap; }
@@ -301,6 +302,15 @@ tr[aria-current=true] { background: var(--hover); font-weight: 700; box-shadow: 
 }
 dialog { width: min(92vw, 36rem); background: var(--surface); color: var(--ink); border: 1px solid var(--rule); padding: 1.4rem; border-radius: 8px; }
 dialog::backdrop { background: rgb(5 20 38 / .55); }
+#helpModal { padding-top: 0; }
+#helpModal .board-heading {
+    position: sticky;
+    top: 0;
+    justify-content: space-between;
+    min-height: 60px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--rule);
+}
 dialog ol { padding-left: 1.3rem; }
 dialog li, dialog p { margin-bottom: .8rem; }
 @media screen and (max-width: 1050px) {
@@ -321,20 +331,15 @@ dialog li, dialog p { margin-bottom: .8rem; }
 }
 @media screen and (max-width: 760px) {
     .header { min-height: 68px; gap: .25rem; }
-    .header > div { column-gap: .375rem; }
-    .header h1 { font-size: clamp(20px,5.55vw,24px); }
-    .header p { font-size: .75rem; }
-    .mark { width: 32px; }
-    .header button { width: 44px; padding: 0; }
-    .dit-link { width: 40px; height: 44px; }
-    .dit-link img { width: 74px; height: 74px; margin: -17px; }
+    .header h1 { font-size: clamp(20px,5.25vw,24px); }
+    #showHelp { width: 44px; padding: 0; }
     .file-bar, .toolbar { padding-block: .5rem; }
     .files, .file-bar, .toolbar, .template-picker, .history, .parts { gap: .25rem; }
     #loadTemplate { min-width: 3rem; padding-inline: .35rem; }
     select { padding-inline: .4rem; }
     .file-bar:has(.warning) { flex-wrap: wrap; }
     .file-bar:has(.warning) .files { width: 100%; }
-    .parts strong, .header button span, .zoom span { display: none; }
+    .parts strong, #showHelp span, .zoom span { display: none; }
     .stats { flex-direction: column; gap: 0; font-size: .75rem; margin: 0; white-space: nowrap; }
     .stats b { font-size: .8125rem; }
     .board-heading { gap: .25rem; }
@@ -369,12 +374,15 @@ dialog li, dialog p { margin-bottom: .8rem; }
     .files { display: grid; grid-template-columns: repeat(3,44px); }
     #storageNotice:not(.warning) { display: block; text-align: right; }
 }
-@media screen and (max-width: 359px) {
-    .header { gap: 0; }
-    .header > div { display: block; }
-    #zoomReset { min-width: 3.5rem; }
-    .mark, .modes .icon { display: none; }
+@media screen and (max-width: 375px) {
+    .header { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; padding-block: .25rem; }
+    .header > :is([data-dit-logo],div) { grid-row: 1 / 3; }
     .header h1 { letter-spacing: -.05em; }
+    .header [data-dit-theme-toggle] { grid-column: 3; grid-row: 1; }
+}
+@media screen and (max-width: 359px) {
+    #zoomReset { min-width: 3.5rem; }
+    .modes .icon { display: none; }
     .counts button { padding-inline: .2rem; font-size: .8rem; }
     .key { font-size: .8rem; }
     .key span::before { width: .75rem; }
@@ -446,11 +454,11 @@ dialog li, dialog p { margin-bottom: .8rem; }
 @page { margin: 13mm; }
 @media print {
     :root {
-        color-scheme: light;
+        color-scheme: light !important;
         --ink: #121820; --deep: #124e81; --muted: #354457; --surface: white;
         --hover: #ebf3ff; --tint: #f4f7fa; --rule: #a4b2c0; --error: #9d172c;
     }
-    .file-bar, .toolbar, #quickStartGuide, #previewTable, #nextStep, .header a, .header p, #modeIndicator, .zoom,
+    .file-bar, .toolbar, #quickStartGuide, #previewTable, #nextStep, .header a, footer, #modeIndicator, .zoom,
     .canvas-container, .counts, .guide, .sim-heading, #inputControls, #wireWatch label,
     #watchWire, #truthTableContent caption, dialog, button, .header button { display: none !important; }
     body { padding: 0; font-size: 10pt; }
