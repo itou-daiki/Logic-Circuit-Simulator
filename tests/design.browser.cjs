@@ -135,6 +135,7 @@ test('予想と違う出力を追うと、図と表と段階説明が同じ枝�
     await p.locator('.guess').last().press('0');
     await p.click('#predict');
     await p.locator('#traceDifference').press('Enter');
+    assert.ok(await p.isDisabled('#pauseAuto'));
     const forward = await p.locator('#stepForward').boundingBox();
     assert.ok(forward.y >= 0 && forward.y + forward.height <= p.viewportSize().height);
     assert.equal(await headers.last().getAttribute('aria-pressed'),'true');
@@ -218,4 +219,141 @@ test('画面を狭めても「テンプレート」の名前を保ち、Tabで�
     assert.ok(await picker.evaluate(el=>el === document.activeElement));
     const rect = await picker.boundingBox();
     assert.ok(rect.y >= 0 && rect.y + rect.height <= 844 && rect.height >= 44);
+});
+
+async function timedExample(t, width, name) {
+    const p = await start(t,width);
+    await p.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+    await p.reload();
+    await openExample(p,name);
+    await p.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
+    return p;
+}
+
+test('信号の移動を途中で止め、同じ位置からNOT二段を最後まで追える',async t=>{
+    const p = await timedExample(t,390,'double_not');
+    await p.tap('#simulate');
+    assert.ok(await p.isEnabled('#pauseAuto'));
+    const bits = p.locator('#signalFlow text');
+    const spot = () => bits.first().evaluate(e=>e.getBoundingClientRect().x);
+    await p.clock.runFor(420);
+    assert.deepEqual(await bits.allTextContents(),['0']);
+    const x = await spot();
+    await p.clock.runFor(480);
+    assert.ok(await spot() > x);
+    assert.equal(await p.innerText('#currentStepInfo'),'0 / 3');
+    await p.tap('#pauseAuto');
+    const frozen = await spot();
+    await p.clock.runFor(2000);
+    assert.equal(await spot(),frozen);
+    await p.tap('#autoStep');
+    await p.clock.runFor(760);
+    assert.match(await p.innerText('#simulationSteps'),/NOT1.*反転 → 1/);
+    assert.deepEqual(await bits.allTextContents(),['1']);
+    await p.clock.runFor(1600);
+    assert.match(await p.innerText('#simulationSteps'),/NOT2.*反転 → 0/);
+    await p.clock.runFor(1600);
+    assert.match(await p.innerText('#simulationSteps'),/出力1.*→ 0/);
+    assert.equal(await bits.count(),0);
+    assert.ok(await p.isDisabled('#pauseAuto'));
+    assert.ok(await p.isDisabled('#stepForward'));
+});
+
+test('選択した経路だけを動かし、速度変更・手動操作・再編集で前の信号が残らない',async t=>{
+    const p = await timedExample(t,1280,'half_adder');
+    await p.click('#truthTableContent tbody tr:last-child button');
+    await p.click('#truthTableContent th:last-child button');
+    await p.click('#simulate');
+    assert.ok(await p.isEnabled('#pauseAuto'));
+    const bits = p.locator('#signalFlow text');
+    await p.clock.runFor(800);
+    assert.deepEqual(await bits.allTextContents(),['1','1']);
+    await p.getByRole('combobox',{name:'1段の時間'}).selectOption('2500');
+    await p.clock.runFor(1100);
+    assert.match(await p.innerText('#currentStepInfo'),/0 \/ 2/);
+    await p.clock.runFor(250);
+    assert.deepEqual(await bits.allTextContents(),['1']);
+    assert.match(await p.innerText('#simulationSteps'),/AND1.*→ 1/);
+    await p.click('#stepBackward');
+    assert.equal(await bits.count(),0);
+    await p.clock.runFor(3000);
+    assert.match(await p.innerText('#currentStepInfo'),/0 \/ 2/);
+    await p.click('#autoStep');
+    await p.clock.runFor(5200);
+    assert.match(await p.innerText('#simulationSteps'),/出力2.*→ 1/);
+    assert.equal(await bits.count(),0);
+    await p.click('#restartSim');
+    await p.clock.runFor(450);
+    await p.click('#inputControls button');
+    await p.clock.runFor(4000);
+    assert.ok(!await p.isVisible('#simulationDetails'));
+    assert.equal(await bits.count(),0);
+    assert.equal(await p.innerText('tr[aria-current]'),'0\t1\t1\t0');
+});
+
+test('動きを減らす設定では数字を移動させず、段階表示と停止は使える',async t=>{
+    const p = await timedExample(t,320,'first_not');
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await p.tap('#simulate');
+    await p.clock.runFor(800);
+    assert.equal(await p.locator('#signalFlow path').count(),0);
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+    const pace = await p.locator('#stepDuration').boundingBox();
+    assert.ok(pace.height >= 44);
+    assert.equal(pace.y,(await p.locator('#resetSim').boundingBox()).y);
+    await p.clock.runFor(900);
+    assert.match(await p.innerText('#simulationSteps'),/反転 → 1/);
+    await p.tap('#resetSim');
+    await p.clock.runFor(2500);
+    assert.ok(!await p.isVisible('#simulationDetails'));
+});
+
+test('再生中も停止後も回路を読み直さず編集に戻り、選択と履歴を保つ',async t=>{
+    const p = await timedExample(t,390,'half_adder');
+    await p.tap('#truthTableContent tbody tr:last-child button');
+    await p.tap('#truthTableContent th:last-child button');
+    const saved = () => p.evaluate(()=>localStorage.getItem('logic-circuit.v1'));
+    const previous = await saved();
+    await p.tap('#simulate');
+    await p.clock.runFor(560);
+    const back = p.getByRole('button',{name:'編集に戻る'});
+    assert.equal(await back.count(),1);
+    await back.tap();
+    await p.clock.runFor(3500);
+    assert.ok(!await p.isVisible('#simulationDetails'));
+    assert.ok(await p.isVisible('#simulate'));
+    assert.equal(await p.locator('#signalFlow path').count(),0);
+    const toolbar = await p.locator('.toolbar').boundingBox();
+    assert.ok(0 <= toolbar.y && toolbar.y+toolbar.height <= 844);
+    await p.locator('#simulate').press('Enter');
+    await p.keyboard.press('Enter'); // 一時停止
+    assert.ok(await p.isEnabled('#autoStep'));
+    await p.keyboard.press('Escape');
+    assert.ok(!await p.isVisible('#simulationDetails'));
+    assert.ok(await p.locator('#dragMode:focus').count());
+    await p.tap('#simulate');
+    await p.tap('#connectMode');
+    assert.ok(!await p.isVisible('#simulationDetails'));
+    assert.equal(await p.getAttribute('#connectMode','aria-pressed'),'true');
+    assert.equal(await saved(),previous);
+    assert.match(await p.innerText('#routeLabel'),/出力2/);
+    await p.tap('#undo');
+    assert.equal(await p.innerText('tr[aria-current]'),'0\t0\t0\t0');
+});
+
+test('ガイドの強調は出力1の行と一致し、NOTの文字は三角の内側に収まる',async t=>{
+    const p = await start(t,320);
+    await p.emulateMedia({colorScheme:'dark'});
+    await p.tap('#toggleEducationPanel');
+    const tables = await p.locator('.truth-table').evaluateAll(tables=>tables.map(table=>
+        [...table.tBodies[0].rows].map(row=>[row.textContent,row.lastElementChild.classList.contains('one')])));
+    const expected = [['000','010','100','111'],['000','011','101','111'],['01','10']];
+    assert.deepEqual(tables,expected.map(rows=>rows.map(row=>[row,row.endsWith('1')])));
+    assert.ok(await p.locator('.gate-guide.not svg').first().evaluate(svg=>{
+        const box = svg.querySelector('text:last-child').getBBox();
+        const path = svg.querySelector('path.gate');
+        return [box.x,box.x+box.width].every(x=>[box.y,box.y+box.height].every(y=>
+            path.isPointInFill(new DOMPoint(x,y))));
+    }));
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
 });

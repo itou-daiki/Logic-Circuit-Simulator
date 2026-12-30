@@ -22,6 +22,7 @@
     --available: #00ac83;
     --trace: #ffca5d;
     --trace-bg: #fff3d1;
+    --guide-one: #95e2cd;
 }
 @media screen and (prefers-color-scheme: dark) {
     :root {
@@ -46,6 +47,7 @@
         --inverter-fill: #3f285d;
         --trace: #d69224;
         --trace-bg: #573c11;
+        --guide-one: #126958;
     }
     .dit-link img { filter: brightness(2.3) saturate(.55); }
 }
@@ -80,12 +82,12 @@ button {
 }
 button:not(:disabled):hover { background: var(--hover); border-color: var(--dit-blue); }
 button:disabled { color: var(--muted); background: var(--tint); cursor: default; }
-button.dit-action:not(:disabled), #autoStep:not(:disabled), #applyWire:not(:disabled) {
+button.dit-action:not(:disabled), #applyWire:not(:disabled) {
     background: var(--blue);
     color: white;
     border-color: var(--blue);
 }
-button.dit-action:not(:disabled):hover, #autoStep:not(:disabled):hover, #applyWire:not(:disabled):hover { background: #07468d; }
+button.dit-action:not(:disabled):hover, #applyWire:not(:disabled):hover { background: #07468d; }
 h1, h2, h3, h4, p { margin: 0; }
 h2 { font-size: 1.2rem; }
 h3 { font-size: 1rem; }
@@ -157,8 +159,18 @@ h3 { font-size: 1rem; }
 #modeIndicator { color: var(--deep); font-size: .875rem; padding: .5rem 0; }
 #modeIndicator.warning { color: var(--error); }
 .stage { position: relative; }
-.canvas-container { width: 100%; height: 404px; border: 1px solid var(--dit-border); overflow: auto; background: var(--tint); overscroll-behavior: contain; }
+.canvas-container { position: relative; width: 100%; height: 404px; border: 1px solid var(--dit-border); overflow: auto; background: var(--tint); overscroll-behavior: contain; }
 #canvas { display: block; touch-action: none; cursor: crosshair; }
+#signalFlow { position: absolute; left: 0; top: 0; pointer-events: none; }
+#signalFlow:empty { display: none; }
+#signalFlow path { fill: none; stroke: var(--wire); stroke-width: 2.5; }
+#signalFlow path.high { stroke: var(--signal); stroke-width: 4.5; }
+#signalFlow .edge { stroke: var(--tint); stroke-width: 9; }
+#signalFlow .edge.traced { stroke: var(--trace); }
+#signalFlow circle { fill: white; stroke: #52677f; stroke-width: 2.5; }
+#signalFlow .high circle { fill: #075bb8; stroke: white; }
+#signalFlow text { fill: #142944; font: bold 17px sans-serif; text-anchor: middle; }
+#signalFlow .high text { fill: white; }
 #quickStartGuide { position: absolute; inset: 1px; display: grid; place-items: center; text-align: center; }
 #closeQuickStart, #closeHelp { font-size: 1.3rem; min-width: 44px; border: 0; padding: 0; }
 #closeQuickStart { position: absolute; top: 0; right: 0; background: transparent; }
@@ -232,10 +244,12 @@ th { background: var(--tint); border-top: 2px solid var(--dit-blue); }
 .output.first { border-left: 1px solid var(--rule); }
 tr[aria-current=true] { background: var(--hover); font-weight: 700; box-shadow: inset 3px 0 var(--blue); }
 .sim { margin-top: .5rem; border-top: 1px solid var(--rule); padding-top: .5rem; }
-.sim-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-#simulate { min-width: 10rem; }
+.sim-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+#pace { margin-left: auto; font-size: .875rem; white-space: nowrap; }
+#simulate, #resetSim { min-width: 10rem; }
+#resetSim { color: var(--deep); border-color: var(--dit-blue); }
 #simulationDetails { display: grid; grid-template-columns: minmax(16rem,1fr) 2fr; align-items: center; gap: 1rem; }
-.step-buttons { display: grid; grid-template-columns: repeat(3,1fr); align-items: center; gap: .4rem; margin: .65rem 0; }
+.step-buttons { display: grid; grid-template-columns: repeat(3,1fr); align-self: start; align-items: center; gap: .4rem; margin: .65rem 0; }
 .step-buttons button { padding-inline: .25rem; font-size: .8rem; }
 #currentStepInfo { text-align: center; white-space: pre-line; font-size: .875rem; font-variant-numeric: tabular-nums; }
 #simulationSteps { max-height: 12rem; overflow-y: auto; font-weight: 700; font-size: 1rem; color: var(--ink); }
@@ -251,12 +265,40 @@ tr[aria-current=true] { background: var(--hover); font-weight: 700; box-shadow: 
 #toggleEducationPanel { padding: 1rem .35rem; width: 100%; text-align: left; color: var(--deep); border: none; }
 #toggleEducationPanel::before { content: "＋"; margin-right: .65rem; }
 #toggleEducationPanel[aria-expanded=true]::before { content: "−"; }
-#educationContent { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 300px),1fr)); gap: 1.2rem; padding-bottom: 1.5rem; }
-.gate-title { margin-bottom: .8rem; font-weight: 700; }
-.gate-sections { display: grid; grid-template-columns: .85fr .85fr 1.3fr; text-align: center; gap: .3rem; }
-.gate-section h4 { font-size: .78rem; margin-bottom: .5rem; color: var(--muted); }
-.truth-table :is(td, th) { font-size: .8rem; padding: .2rem; }
-.venn-diagram svg { background: white; border-radius: 4px; }
+#educationContent { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2rem; padding: .5rem 0 1.5rem; }
+.gate-guide { --symbol: var(--gate); --symbol-fill: var(--gate-fill); }
+.gate-guide.or { --symbol: var(--or); --symbol-fill: var(--or-fill); }
+.gate-guide.not { --symbol: var(--inverter); --symbol-fill: var(--inverter-fill); }
+.gate-guide h3 { color: var(--symbol); font-size: 1.125rem; }
+.gate-guide p { margin: .25rem 0 1rem; font-size: .875rem; }
+.gate-diagrams { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: 1rem; }
+.gate-diagrams figure { margin: 0; text-align: center; }
+.gate-diagrams figcaption, .truth-table caption {
+    font-size: .875rem;
+    font-weight: 700;
+    color: var(--muted);
+    padding-bottom: .5rem;
+}
+.gate-diagrams svg { display: block; width: 100%; max-width: 172px; margin: auto; fill: none; }
+.gate-diagrams text { fill: var(--ink); text-anchor: middle; font: 700 17px var(--dit-ui); }
+.gate-diagrams .gate, .gate-diagrams .lead { stroke: var(--symbol); stroke-width: 3; stroke-linejoin: round; }
+.gate-diagrams .gate { fill: var(--symbol-fill); }
+.gate-diagrams .universe { stroke: var(--dit-border); stroke-width: 1.5; }
+.gate-diagrams .set-a { stroke: var(--dit-blue); stroke-width: 2.5; }
+.gate-diagrams .set-b { stroke: var(--inverter); stroke-width: 2.5; }
+.gate-diagrams .one { fill: var(--guide-one); }
+.truth-table { table-layout: fixed; }
+.truth-table :is(td, th) { font-size: 1rem; padding: .25rem; }
+.truth-table td:last-child { font-weight: 700; }
+.truth-table td.one { background: var(--guide-one); }
+@media screen and (max-width: 1040px) {
+    #educationContent { grid-template-columns: 1fr; gap: 1.25rem; }
+    .gate-guide + .gate-guide { border-top: 1px solid var(--rule); padding-top: 1.25rem; }
+}
+@media screen and (min-width: 640px) and (max-width: 1040px) {
+    .gate-guide { display: grid; grid-template-columns: 1.4fr 1fr; column-gap: 1.5rem; align-content: start; }
+    .truth-table { grid-column: 2; grid-row: 1 / 4; align-self: start; }
+}
 dialog { width: min(92vw, 36rem); background: var(--surface); color: var(--ink); border: 1px solid var(--rule); padding: 1.4rem; border-radius: 8px; }
 dialog::backdrop { background: rgb(5 20 38 / .55); }
 dialog ol { padding-left: 1.3rem; }
@@ -314,6 +356,8 @@ dialog li, dialog p { margin-bottom: .8rem; }
     .key span::before { width: 1rem; }
     .counts .icon { display: none; }
     .sim { margin-top: .5rem; padding-top: .5rem; }
+    .sim-heading { gap: .25rem; }
+    #resetSim { min-width: 0; padding-inline: .75rem; }
     #simulationDetails { display: block; }
     #simulationSteps { font-size: .9rem; }
 }
@@ -334,11 +378,13 @@ dialog li, dialog p { margin-bottom: .8rem; }
     .counts button { padding-inline: .2rem; font-size: .8rem; }
     .key { font-size: .8rem; }
     .key span::before { width: .75rem; }
+    .sim-heading h2 { font-size: 1rem; }
+    #resetSim { padding-inline: .5rem; }
 }
 #wireEditor { width: min(94vw, 24rem); padding: 1.1rem; }
 #wireEditor label { display: block; margin: .85rem 0 .25rem; font-size: .9rem; }
 #wireEditor select, #watchWire { width: 100%; }
-#templateSelect, #wireEditor select, #watchWire {
+#templateSelect, #wireEditor select, #watchWire, #stepDuration {
     appearance: none;
     min-height: 44px;
     font-size: 1rem;
@@ -349,14 +395,21 @@ dialog li, dialog p { margin-bottom: .8rem; }
     background-position: right 18px center, right 12px center;
     background-repeat: no-repeat;
 }
+#stepDuration {
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    padding-inline: .5rem 1.5rem;
+    background-position: right 12px center, right 6px center;
+}
 @media screen and (max-width: 359px) {
     #templateSelect {
         padding-inline: .25rem 1.25rem;
         background-position: right 12px center, right 6px center;
     }
+    #stepDuration { padding-left: .25rem; font-size: .8125rem; }
 }
 @media (forced-colors: active) {
-    #templateSelect, #wireEditor select, #watchWire { appearance: auto; background-image: none; }
+    #templateSelect, #wireEditor select, #watchWire, #stepDuration { appearance: auto; background-image: none; }
 }
 #wireStatus { margin: .8rem 0 1rem; color: var(--ink); }
 .wire-actions { display: flex; gap: .45rem; flex-wrap: wrap; }

@@ -88,6 +88,8 @@ async function run() {
             await page.clock.pauseAt(new Date('2025-01-01T01:00:00Z'));
             await click('autoStep');
             await page.clock.runFor(900);
+            assert.match(await page.locator('#currentStepInfo').innerText(), /0 *\//);
+            await page.clock.runFor(800);
             assert.match(await page.locator('#currentStepInfo').innerText(), /1 *\//);
             await click('pauseAuto');
             await page.clock.runFor(1000);

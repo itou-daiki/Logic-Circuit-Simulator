@@ -110,6 +110,7 @@
                 <div class="stage">
                 <div class="canvas-container" tabindex="0" role="group" aria-label="回路図。左右キーで部品を選択、Shiftと矢印で移動">
                     <canvas id="canvas" width="800" height="400" aria-label="論理回路の編集盤面"></canvas>
+                    <svg id="signalFlow" aria-hidden="true"></svg>
                 </div>
                 <section id="quickStartGuide" aria-label="NOT回路の体験">
                     <div id="firstStep">
@@ -142,16 +143,24 @@
                 <section class="sim">
                     <div class="sim-heading">
                         <h2>信号の流れ</h2>
+                        <label id="pace" hidden>1段
+                            <select id="stepDuration" aria-label="1段の時間">
+                                <option value="850">0.85秒</option>
+                                <option value="1600" selected>1.6秒</option>
+                                <option value="2500">2.5秒</option>
+                            </select>
+                        </label>
                         <button class="dit-action" id="simulate" disabled>シミュレート開始</button>
+                        <button id="resetSim" aria-keyshortcuts="Escape" title="編集に戻る（Esc）" hidden>編集に戻る</button>
                     </div>
                     <div id="simulationDetails" hidden>
                         <div class="step-buttons">
                             <button id="stepBackward">戻る</button>
                             <span id="currentStepInfo" tabindex="-1" aria-live="polite"></span>
                             <button id="stepForward">進む</button>
-                            <button id="autoStep">自動進行</button>
-                            <button id="pauseAuto">一時停止</button>
-                            <button id="resetSim">リセット</button>
+                            <button class="dit-action" id="autoStep">自動進行</button>
+                            <button class="dit-action" id="pauseAuto">一時停止</button>
+                            <button id="restartSim">最初から</button>
                         </div>
                         <div id="simulationSteps" aria-live="polite"></div>
                     </div>
@@ -196,130 +205,109 @@
         <section class="guide">
             <button id="toggleEducationPanel" aria-expanded="false" aria-controls="educationContent">論理回路ガイド　回路図・ベン図・真理値表</button>
             <div id="educationContent" hidden>
-                <!-- AND回路 -->
-                <div class="logic-gate-card">
-                    <div class="gate-title">AND回路（論理積）</div>
-                    <div class="gate-sections">
-                        <div class="gate-section">
-                            <h4>回路図</h4>
-                            <div class="circuit-symbol">
-                                <svg width="70" height="40" viewBox="0 0 70 40">
-                                    <path d="M5 5 L30 5 Q50 5 50 20 Q50 35 30 35 L5 35 Z"
-                                          fill="none" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="0" y1="12" x2="5" y2="12" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="0" y1="28" x2="5" y2="28" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="50" y1="20" x2="60" y2="20" stroke="currentColor" stroke-width="2"/>
-                                    <text x="25" y="23" text-anchor="middle" fill="currentColor" font-size="10">AND</text>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="gate-section">
-                            <h4>ベン図</h4>
-                            <div class="venn-diagram">
-                                <svg width="80" height="50" viewBox="0 0 80 50">
-                                    <defs><clipPath id="left-set"><circle cx="29" cy="25" r="18"/></clipPath></defs>
-                                    <circle cx="51" cy="25" r="18" fill="#059669" clip-path="url(#left-set)"/>
-                                    <circle cx="29" cy="25" r="18" fill="none" stroke="#106cc6" stroke-width="1.8"/>
-                                    <circle cx="51" cy="25" r="18" fill="none" stroke="#b42345" stroke-width="1.8"/>
-                                    <text x="17" y="29" fill="#106cc6" font-size="10">A</text>
-                                    <text x="56" y="29" fill="#b42345" font-size="10">B</text>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="gate-section">
-                            <h4>真理値表</h4>
-                            <table class="truth-table">
-                                <tr><th>A</th><th>B</th><th>A∧B</th></tr>
-                                <tr><td>0</td><td>0</td><td>0</td></tr>
-                                <tr><td>0</td><td>1</td><td>0</td></tr>
-                                <tr><td>1</td><td>0</td><td>0</td></tr>
-                                <tr><td>1</td><td>1</td><td>1</td></tr>
-                            </table>
-                        </div>
+                <section class="gate-guide">
+                    <h3>AND回路（論理積）</h3>
+                    <p>AとBが両方とも1のとき、出力が1</p>
+                    <div class="gate-diagrams">
+                        <figure>
+                            <figcaption>回路図</figcaption>
+                            <svg viewBox="0 0 172 108" role="img" aria-label="AとBをANDに入力する回路">
+                                <path class="lead" d="M23 36H42M23 72H42M120 54H165"/>
+                                <path class="gate" d="M42 18H84A36 36 0 0 1 84 90H42Z"/>
+                                <text x="10" y="42">A</text><text x="10" y="78">B</text>
+                                <text x="77" y="60">AND</text>
+                            </svg>
+                        </figure>
+                        <figure>
+                            <figcaption>ベン図</figcaption>
+                            <svg viewBox="0 0 172 108" role="img" aria-label="AとBの重なりだけが1">
+                                <rect class="universe" x="2" y="2" width="168" height="104"/>
+                                <defs><clipPath id="left-set"><circle cx="62" cy="54" r="39"/></clipPath></defs>
+                                <circle class="one" cx="110" cy="54" r="39" clip-path="url(#left-set)"/>
+                                <circle class="set-a" cx="62" cy="54" r="39"/>
+                                <circle class="set-b" cx="110" cy="54" r="39"/>
+                                <text x="46" y="60">A</text><text x="126" y="60">B</text>
+                            </svg>
+                        </figure>
                     </div>
-                </div>
-
-                <!-- OR回路 -->
-                <div class="logic-gate-card">
-                    <div class="gate-title">OR回路（論理和）</div>
-                    <div class="gate-sections">
-                        <div class="gate-section">
-                            <h4>回路図</h4>
-                            <div class="circuit-symbol">
-                                <svg width="70" height="40" viewBox="0 0 70 40">
-                                    <path d="M5 5 Q30 5 45 20 Q30 35 5 35 Q15 20 5 5 Z"
-                                          fill="none" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="0" y1="12" x2="8" y2="12" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="0" y1="28" x2="8" y2="28" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="45" y1="20" x2="60" y2="20" stroke="currentColor" stroke-width="2"/>
-                                    <text x="25" y="23" text-anchor="middle" fill="currentColor" font-size="10">OR</text>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="gate-section">
-                            <h4>ベン図</h4>
-                            <div class="venn-diagram">
-                                <svg width="80" height="50" viewBox="0 0 80 50">
-                                    <circle cx="29" cy="25" r="18" fill="#88e1c1" stroke="#106cc6" stroke-width="1.8"/>
-                                    <circle cx="51" cy="25" r="18" fill="#88e1c1" stroke="#b42345" stroke-width="1.8"/>
-                                    <path d="M40 10.75 A18 18 0 0 1 40 39.25" fill="none" stroke="#106cc6" stroke-width="1.8"/>
-                                    <text x="17" y="29" fill="#113252" font-size="10">A</text>
-                                    <text x="56" y="29" fill="#113252" font-size="10">B</text>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="gate-section">
-                            <h4>真理値表</h4>
-                            <table class="truth-table">
-                                <tr><th>A</th><th>B</th><th>A∨B</th></tr>
-                                <tr><td>0</td><td>0</td><td>0</td></tr>
-                                <tr><td>0</td><td>1</td><td>1</td></tr>
-                                <tr><td>1</td><td>0</td><td>1</td></tr>
-                                <tr><td>1</td><td>1</td><td>1</td></tr>
-                            </table>
-                        </div>
+                    <table class="truth-table" aria-label="AND回路の真理値表">
+                        <caption>真理値表</caption>
+                        <thead><tr><th>A</th><th>B</th><th>A ∧ B</th></tr></thead>
+                        <tbody>
+                            <tr><td>0</td><td>0</td><td>0</td></tr>
+                            <tr><td>0</td><td>1</td><td>0</td></tr>
+                            <tr><td>1</td><td>0</td><td>0</td></tr>
+                            <tr><td>1</td><td>1</td><td class="one">1</td></tr>
+                        </tbody>
+                    </table>
+                </section>
+                <section class="gate-guide or">
+                    <h3>OR回路（論理和）</h3>
+                    <p>AとBの少なくとも一方が1のとき、出力が1</p>
+                    <div class="gate-diagrams">
+                        <figure>
+                            <figcaption>回路図</figcaption>
+                            <svg viewBox="0 0 172 108" role="img" aria-label="AとBをORに入力する回路">
+                                <path class="lead" d="M23 36H50M23 72H50M128 54H165"/>
+                                <path class="gate" d="M38 18Q62 54 38 90Q101 90 128 54Q101 18 38 18Z"/>
+                                <text x="10" y="42">A</text><text x="10" y="78">B</text>
+                                <text x="81" y="60">OR</text>
+                            </svg>
+                        </figure>
+                        <figure>
+                            <figcaption>ベン図</figcaption>
+                            <svg viewBox="0 0 172 108" role="img" aria-label="AとBの円の内側は重なりを含めてすべて1">
+                                <rect class="universe" x="2" y="2" width="168" height="104"/>
+                                <circle class="one" cx="62" cy="54" r="39"/>
+                                <circle class="one" cx="110" cy="54" r="39"/>
+                                <circle class="set-a" cx="62" cy="54" r="39"/>
+                                <circle class="set-b" cx="110" cy="54" r="39"/>
+                                <text x="46" y="60">A</text><text x="126" y="60">B</text>
+                            </svg>
+                        </figure>
                     </div>
-                </div>
-
-                <!-- NOT回路 -->
-                <div class="logic-gate-card">
-                    <div class="gate-title">NOT回路（否定）</div>
-                    <div class="gate-sections">
-                        <div class="gate-section">
-                            <h4>回路図</h4>
-                            <div class="circuit-symbol">
-                                <svg width="70" height="40" viewBox="0 0 70 40">
-                                    <polygon points="5,5 5,35 35,20"
-                                             fill="none" stroke="currentColor" stroke-width="2"/>
-                                    <circle cx="40" cy="20" r="5"
-                                            fill="none" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="0" y1="20" x2="5" y2="20" stroke="currentColor" stroke-width="2"/>
-                                    <line x1="45" y1="20" x2="60" y2="20" stroke="currentColor" stroke-width="2"/>
-                                    <text x="20" y="25" text-anchor="middle" fill="currentColor" font-size="8">NOT</text>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="gate-section">
-                            <h4>ベン図</h4>
-                            <div class="venn-diagram">
-                                <svg width="80" height="50" viewBox="0 0 80 50">
-                                    <rect x="5" y="5" width="70" height="40" fill="rgba(16, 185, 129, 0.3)" stroke="#10b981" stroke-width="2"/>
-                                    <circle cx="40" cy="25" r="15" fill="white" stroke="#ef4444" stroke-width="2"/>
-                                    <text x="40" y="30" text-anchor="middle" fill="#ef4444" font-size="8">A</text>
-                                    <text x="15" y="15" fill="#10b981" font-size="8">¬A</text>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="gate-section">
-                            <h4>真理値表</h4>
-                            <table class="truth-table">
-                                <tr><th>A</th><th>¬A</th></tr>
-                                <tr><td>0</td><td>1</td></tr>
-                                <tr><td>1</td><td>0</td></tr>
-                            </table>
-                        </div>
+                    <table class="truth-table" aria-label="OR回路の真理値表">
+                        <caption>真理値表</caption>
+                        <thead><tr><th>A</th><th>B</th><th>A ∨ B</th></tr></thead>
+                        <tbody>
+                            <tr><td>0</td><td>0</td><td>0</td></tr>
+                            <tr><td>0</td><td>1</td><td class="one">1</td></tr>
+                            <tr><td>1</td><td>0</td><td class="one">1</td></tr>
+                            <tr><td>1</td><td>1</td><td class="one">1</td></tr>
+                        </tbody>
+                    </table>
+                </section>
+                <section class="gate-guide not">
+                    <h3>NOT回路（否定）</h3>
+                    <p>Aが0なら1、1なら0に反転</p>
+                    <div class="gate-diagrams">
+                        <figure>
+                            <figcaption>回路図</figcaption>
+                            <svg viewBox="0 0 172 108" role="img" aria-label="AをNOTに入力する回路">
+                                <path class="lead" d="M23 54H42M134 54H165"/>
+                                <path class="gate" d="M42 15L118 54L42 93Z"/>
+                                <circle class="gate" cx="126" cy="54" r="8"/>
+                                <text x="10" y="60">A</text><text x="69" y="60">NOT</text>
+                            </svg>
+                        </figure>
+                        <figure>
+                            <figcaption>ベン図</figcaption>
+                            <svg viewBox="0 0 172 108" role="img" aria-label="Aの円の外側だけが1">
+                                <rect class="universe one" x="2" y="2" width="168" height="104"/>
+                                <circle class="set-a" cx="86" cy="54" r="39" fill="var(--surface)"/>
+                                <text x="86" y="60">A</text>
+                            </svg>
+                        </figure>
                     </div>
-                </div>
+                    <table class="truth-table" aria-label="NOT回路の真理値表">
+                        <caption>真理値表</caption>
+                        <thead><tr><th>A</th><th>¬A</th></tr></thead>
+                        <tbody>
+                            <tr><td>0</td><td class="one">1</td></tr>
+                            <tr><td>1</td><td>0</td></tr>
+                        </tbody>
+                    </table>
+                </section>
             </div>
         </section>
     </main>
@@ -349,7 +337,7 @@
             <li>「移動」で部品をドラッグできます。入力部品を押すと0と1が切り替わります。真理値表の行を押すと、その入力の組み合わせを回路図で確かめられます。</li>
             <li>「出力を予想」は配線の途中から使えます。予想と違った行は入力から順に追えます。予想はCSVと印刷に残せます。入出力の変更や再読み込みで終了します。</li>
             <li>「途中の信号」で選んだ線は、回路図と真理値表で確認できます。「この線を比較に残す」と、入出力の数が同じ別の回路でも、入力番号をそろえて比べられます。比較は再読み込みで終わります。</li>
-            <li>「シミュレート開始」で信号を一段ずつ追えます。表の出力名を押すと、その出力までの経路に絞れます。太線は1、細線は0、破線と「–」は未確定です。表は最終出力を示します。</li>
+            <li>「シミュレート開始」で信号が流れます。「進む」「戻る」で一段ずつ確認し、「編集に戻る」かEscで終了します。表の出力名を押すと、その経路に絞れます。太線は1、細線は0、破線と「–」は未確定です。表は最終出力を示します。</li>
             <li>「全体表示」で回路全体が入る倍率にします。拡大中に盤面の空いている場所をドラッグすると表示位置を動かせます。</li>
             <li>「削除」で部品か線を選びます。部品を消すと、その部品の配線も消えます。</li>
         </ol>
