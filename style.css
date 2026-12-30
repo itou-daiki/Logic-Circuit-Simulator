@@ -80,7 +80,7 @@ button {
 }
 button:not(:disabled):hover { background: var(--hover); border-color: var(--dit-blue); }
 button:disabled { color: var(--muted); background: var(--tint); cursor: default; }
-button.dit-action:not(:disabled), #autoStep, #applyWire {
+button.dit-action:not(:disabled), #autoStep:not(:disabled), #applyWire:not(:disabled) {
     background: var(--blue);
     color: white;
     border-color: var(--blue);
@@ -237,7 +237,7 @@ tr[aria-current=true] { background: var(--hover); font-weight: 700; box-shadow: 
 #simulationDetails { display: grid; grid-template-columns: minmax(16rem,1fr) 2fr; align-items: center; gap: 1rem; }
 .step-buttons { display: grid; grid-template-columns: repeat(3,1fr); align-items: center; gap: .4rem; margin: .65rem 0; }
 .step-buttons button { padding-inline: .25rem; font-size: .8rem; }
-#currentStepInfo { text-align: center; font-size: .875rem; font-variant-numeric: tabular-nums; }
+#currentStepInfo { text-align: center; white-space: pre-line; font-size: .875rem; font-variant-numeric: tabular-nums; }
 #simulationSteps { max-height: 12rem; overflow-y: auto; font-weight: 700; font-size: 1rem; color: var(--ink); }
 #simulationSteps div {
     padding: .18rem 0 .18rem .65rem;
@@ -274,7 +274,7 @@ dialog li, dialog p { margin-bottom: .8rem; }
     .modes button { min-width: 5rem; }
     .template-picker { flex: 1; }
     #templateSelect { flex: 1; }
-    .files span:not(.warning), .template-picker label { display: none; }
+    .files button span { display: none; }
     .files button { width: 44px; padding: 0; }
 }
 @media screen and (max-width: 760px) {
@@ -316,6 +316,14 @@ dialog li, dialog p { margin-bottom: .8rem; }
     .sim { margin-top: .5rem; padding-top: .5rem; }
     #simulationDetails { display: block; }
     #simulationSteps { font-size: .9rem; }
+}
+@media screen and (max-width: 600px) {
+    .file-bar { align-items: end; }
+    .template-picker { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+    .template-picker label, #storageNotice { grid-column: 1 / -1; }
+    #templateSelect { width: 100%; }
+    .files { display: grid; grid-template-columns: repeat(3,44px); }
+    #storageNotice:not(.warning) { display: block; text-align: right; }
 }
 @media screen and (max-width: 359px) {
     .header { gap: 0; }

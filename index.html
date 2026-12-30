@@ -68,8 +68,8 @@
                 <button class="dit-action" id="loadTemplate" disabled>開く</button>
             </div>
             <div class="files">
-                <span id="storageNotice">このブラウザに自動保存</span>
-                <button id="saveCircuit" title="回路を保存" aria-label="回路を保存"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span>保存</span></button>
+                <span id="storageNotice">回路のみ自動保存</span>
+                <button id="saveCircuit" title="回路と予想、選択中の経路・配線を保存" aria-label="回路を保存"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span>保存</span></button>
                 <button id="loadCircuit" title="回路を読み込む" aria-label="回路を読み込む"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg><span>読込</span></button>
                 <button id="printCircuit" title="印刷" aria-label="印刷"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg><span>印刷</span></button>
             </div>
@@ -147,7 +147,7 @@
                     <div id="simulationDetails" hidden>
                         <div class="step-buttons">
                             <button id="stepBackward">戻る</button>
-                            <span id="currentStepInfo" aria-live="polite"></span>
+                            <span id="currentStepInfo" tabindex="-1" aria-live="polite"></span>
                             <button id="stepForward">進む</button>
                             <button id="autoStep">自動進行</button>
                             <button id="pauseAuto">一時停止</button>
@@ -349,14 +349,14 @@
             <li>「移動」で部品をドラッグできます。入力部品を押すと0と1が切り替わります。真理値表の行を押すと、その入力の組み合わせを回路図で確かめられます。</li>
             <li>「出力を予想」は配線の途中から使えます。予想と違った行は入力から順に追えます。予想はCSVと印刷に残せます。入出力の変更や再読み込みで終了します。</li>
             <li>「途中の信号」で選んだ線は、回路図と真理値表で確認できます。「この線を比較に残す」と、入出力の数が同じ別の回路でも、入力番号をそろえて比べられます。比較は再読み込みで終わります。</li>
-            <li>「シミュレート開始」で信号が伝わる順番を確認します。回路図では太い線が1、細い線が0、破線と「–」は未確定です。真理値表には最後まで信号が伝わったときの出力が表示されます。</li>
+            <li>「シミュレート開始」で信号を一段ずつ追えます。表の出力名を押すと、その出力までの経路に絞れます。太線は1、細線は0、破線と「–」は未確定です。表は最終出力を示します。</li>
             <li>「全体表示」で回路全体が入る倍率にします。拡大中に盤面の空いている場所をドラッグすると表示位置を動かせます。</li>
             <li>「削除」で部品か線を選びます。部品を消すと、その部品の配線も消えます。</li>
         </ol>
         <p>部品ボタンでEnterを押すと空き位置に置けます。Tabで回路図へ移り、左右キーで部品を選び、Shift＋矢印で移動、Deleteで削除します。「配線を編集」では矢印とTabでピンを選べます。</p>
         <p>移動は D、接続は C、移動に戻るには Esc を押します。</p>
         <p>Ctrl または ⌘ と Z で元に戻します。Shift も一緒に押すとやり直せます。新しく編集すると、やり直しの履歴は消えます。</p>
-        <p>共有端末では、必要な回路をファイルに保存してから「全クリア」で盤面を空にしてください。</p>
+        <p>「保存」には予想や選択中の経路・配線も含まれます。共有端末では保存後に「全クリア」で盤面を空にしてください。</p>
     </dialog>
     <script src="circuit.js"></script>
     <script src="templates.js"></script>

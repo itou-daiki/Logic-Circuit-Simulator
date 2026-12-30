@@ -87,3 +87,135 @@ for (const width of [1280,390,320]) {
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
     });
 }
+
+async function openExample(p, name) {
+    await p.selectOption('#templateSelect',name);
+    await p.click('#loadTemplate');
+}
+
+async function saveFile(p) {
+    const download = p.waitForEvent('download');
+    await p.click('#saveCircuit');
+    const file = await (await download).path();
+    return JSON.parse(await require('node:fs/promises').readFile(file,'utf8'));
+}
+
+async function openFile(p,data) {
+    const chooser = p.waitForEvent('filechooser');
+    await p.click('#loadCircuit');
+    await (await chooser).setFiles({name:'demo.json',mimeType:'application/json',
+        buffer:Buffer.from(JSON.stringify(data))});
+    await p.locator('#truthTableContent table').waitFor();
+}
+
+test('NOTの体験を再開し、入力を保ったまま二段に進める',async t=>{
+    const p = await start(t,320);
+    await p.tap('#previewSwitch');
+    await p.tap('#tryNot');
+    await p.reload();
+    assert.ok(await p.isVisible('#tryDoubleNot'));
+    await p.tap('#tryDoubleNot');
+    assert.equal(await p.innerText('tr[aria-current]'),'1\t1');
+    await p.tap('#editWires');
+    await p.selectOption('#wireTarget',{label:'NOT2'});
+    await p.tap('#removeWire');
+    assert.equal(await p.locator('#truthTableContent tbody tr').count(),0);
+    await p.tap('#undo');
+    assert.equal(await p.innerText('tr[aria-current]'),'1\t1');
+    await p.tap('#undo');
+    assert.ok(await p.isVisible('#tryDoubleNot'));
+});
+
+test('予想と違う出力を追うと、図と表と段階説明が同じ枝に切り替わる',async t=>{
+    const p = await start(t,1280);
+    await openExample(p,'half_adder');
+    const headers = p.locator('#truthTableContent th button');
+    await headers.first().click();
+    await p.click('#predict');
+    await p.locator('.guess').last().press('0');
+    await p.click('#predict');
+    await p.locator('#traceDifference').press('Enter');
+    const forward = await p.locator('#stepForward').boundingBox();
+    assert.ok(forward.y >= 0 && forward.y + forward.height <= p.viewportSize().height);
+    assert.equal(await headers.last().getAttribute('aria-pressed'),'true');
+    assert.equal(await p.inputValue('#watchWire'),'');
+    assert.equal(await p.locator('td.mismatch.traced').count(),1);
+    await p.keyboard.press('Enter');
+    assert.match(await p.innerText('#simulationSteps'),/AND1/);
+    assert.doesNotMatch(await p.innerText('#simulationSteps'),/OR/);
+    await p.keyboard.press('Enter');
+    assert.match(await p.innerText('#simulationSteps'),/出力2.*AND1.*→ 1/);
+    assert.doesNotMatch(await p.innerText('#simulationSteps'),/NOT/);
+    assert.ok(await p.isDisabled('#stepForward'));
+    assert.ok(await p.locator('#currentStepInfo').evaluate(e=>e===document.activeElement));
+    assert.match(await p.innerText('#simulationSteps'),/予想0/);
+    await headers.first().click();
+    assert.ok(await p.isEnabled('#stepForward'));
+    assert.match(await p.innerText('#simulationSteps'),/NOT/);
+    await p.click('#stepForward');
+    await p.click('#stepForward');
+    await headers.last().click();
+    assert.match(await p.innerText('#currentStepInfo'),/2 *\/ *2/);
+    await p.selectOption('#watchWire',{label:'1段目　AND1 → 出力2'});
+    assert.match(await p.innerText('#currentStepInfo'),/2 *\/ *4/);
+    assert.ok(!await p.isVisible('#routeLabel'));
+});
+
+test('明示保存で経路・予想・空欄を引き継ぎ、実測は読込後の配線から求める',async t=>{
+    const p = await start(t,390);
+    p.on('dialog',d=>d.accept());
+    await openExample(p,'half_adder');
+    await p.tap('#truthTableContent tbody tr:last-child button');
+    await p.tap('#truthTableContent th:last-child button');
+    await p.tap('#predict');
+    await p.locator('.guess').last().tap();
+    const draft = await saveFile(p);
+    await p.tap('#predict');
+    const checked = await saveFile(p);
+    await p.tap('#clearAll');
+    await openFile(p,checked);
+    assert.match(await p.innerText('#routeLabel'),/出力2/);
+    assert.equal(await p.locator('.mismatch.traced').textContent(),'予想01');
+    assert.equal(await p.locator('td small').count(),1);
+    await p.tap('#editWires');
+    await p.selectOption('#wireTarget',{label:'出力2'});
+    await p.selectOption('#wireSource',{label:'NOT'});
+    await p.tap('#applyWire');
+    assert.match(await p.innerText('#predictionResult'),/1か所すべて一致/);
+    await p.tap('#undo');
+    assert.equal(await p.locator('.mismatch.traced').count(),1);
+    await p.reload();
+    assert.ok(!await p.isVisible('#prediction'));
+    assert.ok(!await p.isVisible('#routeLabel'));
+    await p.tap('#clearAll');
+    await openFile(p,draft);
+    assert.equal(await p.locator('.guess').last().textContent(),'0');
+    assert.equal(await p.locator('.guess').first().textContent(),'–');
+    assert.ok(!await p.isVisible('#signalSummary'));
+    await p.tap('#predict');
+    assert.match(await p.innerText('#routeLabel'),/出力2/);
+    await p.tap('#clearAll');
+    checked.prediction.guesses[3][1] = '0';
+    checked.output = 1; // 入力ピンのID
+    await openFile(p,checked);
+    assert.ok(!await p.isVisible('#prediction'));
+    assert.ok(!await p.isVisible('#routeLabel'));
+    assert.equal(await p.innerText('tr[aria-current]'),'1\t1\t0\t1');
+});
+
+test('画面を狭めても「テンプレート」の名前を保ち、Tabで選択欄へ移れる',async t=>{
+    const p = await start(t,1280);
+    const picker = p.getByRole('combobox',{name:'テンプレート',exact:true});
+    const tab = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+    for (const width of [1280,390,320]) {
+        await p.setViewportSize({width,height:844});
+        assert.equal(await picker.count(),1);
+        assert.ok(await p.isVisible('label[for=templateSelect]'));
+        assert.equal(await p.getByRole('combobox',{name:'',exact:true}).count(),0);
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+    }
+    for (let n=0;n<8&&!await p.locator('#templateSelect:focus').count();n++) await p.keyboard.press(tab);
+    assert.ok(await picker.evaluate(el=>el === document.activeElement));
+    const rect = await picker.boundingBox();
+    assert.ok(rect.y >= 0 && rect.y + rect.height <= 844 && rect.height >= 44);
+});
