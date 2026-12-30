@@ -224,3 +224,15 @@ test('半加算器の二つの組み方を、整数の和から独立に全行�
         }
     }
 });
+
+test('半加算器の桁上がりはAND1からの枝だけをたどり、和は両入力の分岐をたどる', () => {
+    const c = new Circuit(templates.half_adder);
+    const carry = c.pathToOutput(8);
+    assert.deepEqual([...carry.gates].sort(),[1,2,3,8]);
+    assert.deepEqual(c.connections.filter(w=>carry.wires.has(w)).map(w=>[w.fromGateId,w.toGateId]),[[1,3],[2,3],[3,8]]);
+    const sum = c.pathToOutput(7);
+    assert.equal(sum.wires.size,8);
+    assert.equal(sum.gates.has(8),false);
+    assert.equal(c.pathToOutput(3),null);
+    assert.equal(new Circuit(templates.sr_latch).pathToOutput(7),null);
+});

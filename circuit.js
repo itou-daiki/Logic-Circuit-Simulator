@@ -115,6 +115,19 @@ class Circuit {
         return { values, steps, stable: true };
     }
 
+    // 同じ出力ピンから分岐していても、指定した出力へ入る枝だけを逆向きにたどる。
+    pathToOutput(id) {
+        if (!this.complete || this.feedback || this.byId.get(id)?.type !== 'OUTPUT') return null;
+        const gates = new Set([id]);
+        for (let i=this.layers.length-1; i>=0; i--) {
+            for (const gate of this.layers[i]) {
+                if (gates.has(gate.id)) for (const source of this.sources.get(gate.id)) gates.add(source);
+            }
+        }
+        const wires = new Set(this.connections.filter(w => gates.has(w.toGateId)));
+        return { gates, wires };
+    }
+
     inputPatterns() {
         if (!this.inputs.length || !this.outputs.length || this.feedback || this.inputs.length > 4) return [];
         return Array.from({ length: 2 ** this.inputs.length }, (_, row) =>
